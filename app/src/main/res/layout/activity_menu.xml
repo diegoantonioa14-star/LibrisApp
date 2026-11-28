@@ -6,13 +6,13 @@
     android:background="#FFFFFF"
     android:padding="24dp">
 
-    <!-- ENCABEZADO CON BOTÓN SALIR -->
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:layout_marginBottom="32dp">
+        android:layout_marginBottom="12dp">
 
         <TextView
             android:layout_width="0dp"
@@ -31,7 +31,18 @@
             android:contentDescription="Salir" />
     </LinearLayout>
 
-    <!-- OPCIONES DEL MENÚ -->
+
+    <TextView
+        android:id="@+id/tvBienvenidaMenu"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Bienvenido a Libris"
+        android:textColor="#555555"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        android:layout_marginBottom="28dp" />
+
+
     <Button
         android:id="@+id/btnTransacciones"
         android:layout_width="match_parent"
@@ -45,7 +56,7 @@
         android:id="@+id/btnRealizarMovimiento"
         android:layout_width="match_parent"
         android:layout_height="50dp"
-        android:text="Realizar movimiento"
+        android:text="Solicitar"
         android:textColor="#FFFFFF"
         android:backgroundTint="#7D4948"
         android:layout_marginBottom="16dp" />
@@ -63,9 +74,8 @@
         android:id="@+id/btnAjustes"
         android:layout_width="match_parent"
         android:layout_height="50dp"
-        android:text="Ajustes de cuenta"
+        android:text="Ajustes de la cuenta"
         android:textColor="#FFFFFF"
         android:backgroundTint="#7D4948" />
 
 </LinearLayout>
-

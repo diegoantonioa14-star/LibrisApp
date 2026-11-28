@@ -29,7 +29,7 @@
                 android:contentDescription="Logotipo Libris"
                 android:layout_marginBottom="24dp" />
 
-            <!-- NOMBRE -->
+            <!-- NOMBRE COMPLETO -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -43,15 +43,16 @@
                 android:id="@+id/etNombre"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
-                android:hint="Ingrese matrícula"
+                android:hint="Ingrese su nombre completo"
                 android:textColorHint="#C8B8B8"
+                android:inputType="textPersonName|textCapWords"
                 android:textSize="13sp"
                 android:paddingHorizontal="12dp"
                 android:background="@android:drawable/editbox_background"
                 android:layout_marginTop="4dp"
                 android:layout_marginBottom="16dp" />
 
-            <!-- CONTRASEÑA -->
+            <!-- MATRÍCULA O CORREO -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -62,12 +63,12 @@
                 android:layout_gravity="start" />
 
             <EditText
-                android:id="@+id/etContrasena"
+                android:id="@+id/etMatriculaLogin"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
-                android:hint="Ingrese contraseña"
+                android:hint="Ingrese su matrícula o correo"
                 android:textColorHint="#C8B8B8"
-                android:inputType="textPassword"
+                android:inputType="textEmailAddress"
                 android:textSize="13sp"
                 android:paddingHorizontal="12dp"
                 android:background="@android:drawable/editbox_background"
@@ -93,7 +94,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_alignParentBottom="true"
-            android:layout_marginBottom="12dp"
+            android:layout_marginBottom="105dp"
             android:text="No tienes cuenta? Registrate aquí"
             android:textColor="#C8B8B8"
             android:textSize="12sp" />
@@ -110,8 +111,8 @@
         android:paddingTop="32dp">
 
         <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="84dp"
+            android:layout_width="31dp"
+            android:layout_height="95dp"
             android:rotation="90"
             android:text="LIBRIS "
             android:textColor="#7D4948"

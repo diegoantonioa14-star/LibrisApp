@@ -48,21 +48,26 @@
         android:layout_height="match_parent">
 
         <LinearLayout
+            android:id="@+id/contenedorLibrosCatalogo"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
 
             <LinearLayout
+                android:id="@+id/itemLibro1"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:background="@android:drawable/btn_default"
                 android:padding="16dp"
                 android:gravity="center_vertical"
+                android:clickable="true"
+                android:focusable="true"
                 android:layout_marginBottom="16dp">
 
                 <ImageView
+                    android:id="@+id/imgLibro1"
                     android:layout_width="60dp"
                     android:layout_height="80dp"
                     android:background="#EBE5E5"
@@ -77,6 +82,7 @@
                     android:paddingStart="16dp">
 
                     <TextView
+                        android:id="@+id/tvTituloLibro1"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Harry\nPotter"
@@ -86,6 +92,7 @@
                 </LinearLayout>
 
                 <Button
+                    android:id="@+id/btnEstadoLibro1"
                     android:layout_width="wrap_content"
                     android:layout_height="36dp"
                     android:text="Disponible"
@@ -96,11 +103,14 @@
 
 
             <LinearLayout
+                android:id="@+id/itemLibro2"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:background="@android:drawable/btn_default"
                 android:padding="16dp"
+                android:clickable="true"
+                android:focusable="true"
                 android:layout_marginBottom="16dp">
 
                 <LinearLayout
@@ -110,6 +120,7 @@
                     android:gravity="end">
 
                     <Button
+                        android:id="@+id/btnEstadoLibro2"
                         android:layout_width="wrap_content"
                         android:layout_height="36dp"
                         android:text="Disponible"
@@ -125,6 +136,7 @@
                     android:layout_marginTop="8dp">
 
                     <ImageView
+                        android:id="@+id/imgLibro2"
                         android:layout_width="80dp"
                         android:layout_height="110dp"
                         android:background="#EBE5E5"
@@ -140,6 +152,7 @@
                         android:gravity="bottom">
 
                         <TextView
+                            android:id="@+id/tvTituloLibro2"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Harry\nPotter"
@@ -149,6 +162,7 @@
                             android:layout_marginBottom="8dp" />
 
                         <TextView
+                            android:id="@+id/tvInfoLibro2"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Autor:\n(Nombre del autor)\nISBN: XXX-\nXXX-XX-X"

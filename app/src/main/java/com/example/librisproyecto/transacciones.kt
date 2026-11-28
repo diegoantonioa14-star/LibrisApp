@@ -11,12 +11,19 @@ import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.firestore
 
 class transacciones : AppCompatActivity() {
 
     private lateinit var ivFotoLibro: ImageView
     private var fotoBitmap: Bitmap? = null
     private lateinit var tomarFotoLauncher: ActivityResultLauncher<Intent>
+
+    private val db by lazy { Firebase.firestore }
+    private val auth by lazy { Firebase.auth }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -30,7 +37,6 @@ class transacciones : AppCompatActivity() {
         val btnTomarFoto = findViewById<Button>(R.id.btnTomarFoto)
         ivFotoLibro = findViewById(R.id.ivFotoLibro)
 
-        // Inicializar el lanzador para capturar la foto de la cámara
         tomarFotoLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             if (result.resultCode == RESULT_OK) {
                 val data = result.data
@@ -65,15 +71,35 @@ class transacciones : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            // Aquí después mandaremos la información y el bitmap/imagen hacia tu PHP/MySQL
-            Toast.makeText(this, "¡Donación registrada con éxito: $nombre!", Toast.LENGTH_LONG).show()
+            btnDonar.isEnabled = false
 
-            // Limpiar campos y restablecer imagen
-            etNombre.text.clear()
-            etAutor.text.clear()
-            etEditorial.text.clear()
-            ivFotoLibro.setImageResource(android.R.drawable.ic_menu_camera)
-            fotoBitmap = null
+            val usuarioActual = auth.currentUser
+            val donacion = hashMapOf(
+                "tituloLibro" to nombre,
+                "autor" to autor,
+                "editorial" to editorial,
+                "usuarioId" to (usuarioActual?.uid ?: "invitado"),
+                "correoUsuario" to (usuarioActual?.email ?: ""),
+                "tieneFoto" to true,
+                "estado" to "registrada",
+                "fechaDonacion" to FieldValue.serverTimestamp()
+            )
+
+            db.collection("donaciones")
+                .add(donacion)
+                .addOnSuccessListener {
+                    btnDonar.isEnabled = true
+                    Toast.makeText(this, "¡Donación registrada con éxito: $nombre!", Toast.LENGTH_LONG).show()
+                    etNombre.text.clear()
+                    etAutor.text.clear()
+                    etEditorial.text.clear()
+                    ivFotoLibro.setImageResource(android.R.drawable.ic_menu_camera)
+                    fotoBitmap = null
+                }
+                .addOnFailureListener { e ->
+                    btnDonar.isEnabled = true
+                    Toast.makeText(this, "Error al guardar: ${e.message}", Toast.LENGTH_LONG).show()
+                }
         }
     }
 }

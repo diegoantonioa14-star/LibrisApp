@@ -96,6 +96,50 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:text="Carrera"
+                android:textColor="#7D4948"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/etCarreraReg"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:hint="Ingrese su carrera"
+                android:textColorHint="#C8B8B8"
+                android:inputType="textCapWords"
+                android:textSize="13sp"
+                android:paddingHorizontal="12dp"
+                android:background="@android:drawable/editbox_background"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="12dp" />
+
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Universidad"
+                android:textColor="#7D4948"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/etUniversidadReg"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:hint="Nombre o acrónimo de su universidad"
+                android:textColorHint="#C8B8B8"
+                android:inputType="textCapWords"
+                android:textSize="13sp"
+                android:paddingHorizontal="12dp"
+                android:background="@android:drawable/editbox_background"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="12dp" />
+
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:text="Correo"
                 android:textColor="#7D4948"
                 android:textSize="14sp"
