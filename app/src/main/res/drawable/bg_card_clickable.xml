@@ -1,0 +1,4 @@
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/libris_primary_container">
+    <item android:drawable="@drawable/bg_card" />
+</ripple>

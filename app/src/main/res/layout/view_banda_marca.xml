@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Banda lateral de marca compartida por el login y el registro -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="56dp"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_brand_band"
+    android:importantForAccessibility="noHideDescendants">
+
+    <LinearLayout
+        android:layout_width="240dp"
+        android:layout_height="56dp"
+        android:layout_gravity="center_horizontal|top"
+        android:layout_marginTop="128dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:rotation="90">
+
+        <TextView
+            style="@style/Libris.BandText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="LIBRIS"
+            android:textSize="30sp" />
+
+        <TextView
+            style="@style/Libris.BandText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:fontFamily="sans-serif-medium"
+            android:letterSpacing="0.3"
+            android:text="MOBILE"
+            android:textSize="12sp" />
+    </LinearLayout>
+</FrameLayout>

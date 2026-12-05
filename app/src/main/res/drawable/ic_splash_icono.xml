@@ -1,0 +1,7 @@
+<!-- Icono de la pantalla de inicio de Android 12+ (lienzo de 288dp, contenido dentro de 192dp) -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_libris_logo_blanco"
+    android:insetLeft="84dp"
+    android:insetRight="84dp"
+    android:insetTop="97dp"
+    android:insetBottom="97dp" />

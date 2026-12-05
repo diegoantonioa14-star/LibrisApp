@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icono para Android 7.x (API 24-25), que no admite iconos adaptativos -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <size android:width="48dp" android:height="48dp" />
+            <gradient android:angle="315" android:startColor="#93585A" android:endColor="#5E3534" />
+        </shape>
+    </item>
+    <item
+        android:bottom="12dp"
+        android:drawable="@drawable/ic_libris_logo_blanco"
+        android:left="9dp"
+        android:right="9dp"
+        android:top="12dp" />
+</layer-list>

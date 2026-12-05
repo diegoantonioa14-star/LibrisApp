@@ -1,122 +1,162 @@
 package com.example.librisproyecto
 
-import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.util.Patterns
-import android.widget.Button
-import android.widget.EditText
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.TextView
-import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import com.google.firebase.Firebase
-import com.google.firebase.firestore.DocumentSnapshot
-import com.google.firebase.firestore.firestore
+import androidx.lifecycle.lifecycleScope
+import com.example.librisproyecto.data.AuthRepository
+import com.example.librisproyecto.data.Validaciones
+import com.example.librisproyecto.data.mensajeDeError
+import com.example.librisproyecto.ui.animarEntrada
+import com.example.librisproyecto.ui.mostrarCarga
+import com.example.librisproyecto.ui.mostrarExito
+import com.example.librisproyecto.ui.mostrarMensaje
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.checkbox.MaterialCheckBox
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
+import kotlinx.coroutines.launch
 
+/** Inicio de sesión con matrícula o correo y contraseña (Firebase Authentication). */
 class MainActivity : AppCompatActivity() {
 
-    private val db by lazy { Firebase.firestore }
+    private val auth by lazy { AuthRepository(this) }
+
+    private lateinit var tilIdentificador: TextInputLayout
+    private lateinit var tilContrasena: TextInputLayout
+    private lateinit var etIdentificador: TextInputEditText
+    private lateinit var etContrasena: TextInputEditText
+    private lateinit var cbRecordar: MaterialCheckBox
+    private lateinit var btnIngresar: MaterialButton
+
+    private val registroLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { resultado ->
+            val correo = resultado.data?.getStringExtra(registrodenuevacuenta.EXTRA_CORREO)
+            if (resultado.resultCode == RESULT_OK && !correo.isNullOrBlank()) {
+                etIdentificador.setText(correo)
+                etContrasena.requestFocus()
+                mostrarMensaje("Cuenta creada. Inicia sesión con tu contraseña.")
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        val etNombre = findViewById<EditText?>(R.id.etNombre)
-        val etMatriculaLogin = findViewById<EditText?>(R.id.etMatriculaLogin)
-        val btnIngresar = findViewById<Button?>(R.id.btnIngresar)
-        val tvIrRegistro = findViewById<TextView?>(R.id.tvIrRegistro)
+        tilIdentificador = findViewById(R.id.tilIdentificador)
+        tilContrasena = findViewById(R.id.tilContrasena)
+        etIdentificador = findViewById(R.id.etMatriculaLogin)
+        etContrasena = findViewById(R.id.etContrasenaLogin)
+        cbRecordar = findViewById(R.id.cbRecordarSesion)
+        btnIngresar = findViewById(R.id.btnIngresar)
 
-        btnIngresar?.setOnClickListener {
-            val nombreIngresado = etNombre?.text?.toString()?.trim() ?: ""
-            val identificador = etMatriculaLogin?.text?.toString()?.trim() ?: ""
+        if (savedInstanceState == null) animarPantalla()
 
-            if (nombreIngresado.isEmpty() || identificador.isEmpty()) {
-                Toast.makeText(
-                    this,
-                    "Ingresa tu nombre completo y tu matrícula o correo",
-                    Toast.LENGTH_SHORT
-                ).show()
-                return@setOnClickListener
-            }
-
-            btnIngresar.isEnabled = false
-
-            val consulta = if (Patterns.EMAIL_ADDRESS.matcher(identificador).matches()) {
-                db.collection("usuarios")
-                    .whereEqualTo("correo", identificador)
-                    .limit(1)
-            } else {
-                db.collection("usuarios")
-                    .whereEqualTo("matricula", identificador)
-                    .limit(1)
-            }
-
-            consulta.get()
-                .addOnSuccessListener { snapshot ->
-                    btnIngresar.isEnabled = true
-                    val doc = snapshot.documents.firstOrNull()
-
-                    if (doc == null) {
-                        Toast.makeText(
-                            this,
-                            "No se encontró ninguna cuenta con esa matrícula o correo",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        return@addOnSuccessListener
-                    }
-
-                    if (!coincideNombreCompleto(doc, nombreIngresado)) {
-                        Toast.makeText(
-                            this,
-                            "El nombre completo no coincide con la cuenta",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        return@addOnSuccessListener
-                    }
-
-                    guardarSesionLocal(doc)
-
-                    val intent = Intent(this, menu::class.java)
-                    startActivity(intent)
-                }
-                .addOnFailureListener { e ->
-                    btnIngresar.isEnabled = true
-                    Toast.makeText(
-                        this,
-                        "Error al verificar datos: ${e.message}",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
+        btnIngresar.setOnClickListener { intentarIngresar() }
+        etContrasena.setOnEditorActionListener { _, accion, _ ->
+            if (accion == EditorInfo.IME_ACTION_DONE) { intentarIngresar(); true } else false
         }
+        etIdentificador.setOnFocusChangeListener { _, _ -> tilIdentificador.error = null }
+        etContrasena.setOnFocusChangeListener { _, _ -> tilContrasena.error = null }
 
-        tvIrRegistro?.setOnClickListener {
-            val intent = Intent(this, registrodenuevacuenta::class.java)
-            startActivity(intent)
+        findViewById<TextView>(R.id.tvOlvideContrasena).setOnClickListener { recuperarContrasena() }
+        findViewById<TextView>(R.id.tvIrRegistro).setOnClickListener {
+            registroLauncher.launch(Intent(this, registrodenuevacuenta::class.java))
         }
     }
 
-    private fun coincideNombreCompleto(doc: DocumentSnapshot, nombreIngresado: String): Boolean {
-        val nombreCompleto = doc.getString("nombreCompleto")
-            ?: "${doc.getString("nombre") ?: ""} ${doc.getString("apellido") ?: ""}".trim()
-
-        val ingresadoLimpio = nombreIngresado.replace("\\s+".toRegex(), " ").lowercase()
-        val guardadoLimpio = nombreCompleto.replace("\\s+".toRegex(), " ").lowercase()
-
-        return guardadoLimpio.isNotEmpty() && guardadoLimpio == ingresadoLimpio
+    private fun animarPantalla() {
+        val logo = findViewById<View>(R.id.contenedorLogo)
+        logo.scaleX = 0.85f
+        logo.scaleY = 0.85f
+        logo.alpha = 0f
+        logo.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(500).start()
+        findViewById<View>(R.id.tilIdentificador).animarEntrada(120)
+        findViewById<View>(R.id.tilContrasena).animarEntrada(180)
+        btnIngresar.animarEntrada(240)
     }
 
-    private fun guardarSesionLocal(doc: DocumentSnapshot) {
-        val prefs = getSharedPreferences("LibrisSession", Context.MODE_PRIVATE)
-        val nombreCompleto = doc.getString("nombreCompleto")
-            ?: "${doc.getString("nombre") ?: ""} ${doc.getString("apellido") ?: ""}".trim()
+    private fun intentarIngresar() {
+        val identificador = etIdentificador.text?.toString()?.trim().orEmpty()
+        val contrasena = etContrasena.text?.toString().orEmpty()
+        tilIdentificador.error = null
+        tilContrasena.error = null
 
-        prefs.edit()
-            .putString("uid", doc.getString("uid") ?: doc.id)
-            .putString("nombreCompleto", nombreCompleto)
-            .putString("matricula", doc.getString("matricula") ?: "")
-            .putString("carrera", doc.getString("carrera") ?: "")
-            .putString("universidad", doc.getString("universidad") ?: "")
-            .putString("correo", doc.getString("correo") ?: "")
-            .apply()
+        var valido = true
+        if (identificador.isEmpty()) {
+            tilIdentificador.error = "Escribe tu matrícula o tu correo"
+            valido = false
+        } else if (!Validaciones.esCorreo(identificador) && !Validaciones.esMatricula(identificador)) {
+            tilIdentificador.error = "Formato de matrícula o correo no válido"
+            valido = false
+        }
+        if (contrasena.isEmpty()) {
+            tilContrasena.error = "Escribe tu contraseña"
+            valido = false
+        }
+        if (!valido) return
+
+        ocultarTeclado()
+        btnIngresar.mostrarCarga(true, "Verificando…")
+        lifecycleScope.launch {
+            try {
+                val perfil = auth.iniciarSesion(identificador, contrasena, cbRecordar.isChecked)
+                val nombre = perfil.primerNombre.ifBlank { "de nuevo" }
+                mostrarExito("¡Hola, $nombre!", "Inicio de sesión correcto") {
+                    startActivity(Intent(this@MainActivity, menu::class.java))
+                    @Suppress("DEPRECATION")
+                    overridePendingTransition(R.anim.aparecer, R.anim.desaparecer)
+                    finish()
+                }
+            } catch (e: Exception) {
+                btnIngresar.mostrarCarga(false)
+                val mensaje = mensajeDeError(e)
+                if (mensaje.contains("matrícula", ignoreCase = true)) tilIdentificador.error = mensaje
+                else tilContrasena.error = mensaje
+            }
+        }
+    }
+
+    private fun recuperarContrasena() {
+        val identificador = etIdentificador.text?.toString()?.trim().orEmpty()
+        if (identificador.isEmpty()) {
+            tilIdentificador.error = "Escribe tu matrícula o correo para recuperar tu contraseña"
+            etIdentificador.requestFocus()
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Restablecer contraseña")
+            .setMessage("Te enviaremos un enlace al correo asociado a \"$identificador\" para crear una contraseña nueva.")
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Enviar enlace") { _, _ ->
+                lifecycleScope.launch {
+                    try {
+                        val correo = auth.enviarRestablecimiento(identificador)
+                        mostrarMensaje("Enlace enviado a ${ocultarCorreo(correo)}. Revisa tu bandeja de entrada.")
+                    } catch (e: Exception) {
+                        mostrarMensaje(mensajeDeError(e), error = true)
+                    }
+                }
+            }
+            .show()
+    }
+
+    /** Muestra solo parte del correo para no revelarlo completo a quien solo conoce la matrícula. */
+    private fun ocultarCorreo(correo: String): String {
+        val usuario = correo.substringBefore("@")
+        val dominio = correo.substringAfter("@", "")
+        val visible = usuario.take(2)
+        return "$visible${"•".repeat((usuario.length - 2).coerceAtLeast(1))}@$dominio"
+    }
+
+    private fun ocultarTeclado() {
+        val imm = getSystemService(InputMethodManager::class.java)
+        imm?.hideSoftInputFromWindow(etContrasena.windowToken, 0)
     }
 }

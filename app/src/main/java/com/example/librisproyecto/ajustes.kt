@@ -1,214 +1,252 @@
 package com.example.librisproyecto
 
-import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
-import android.widget.Button
-import android.widget.ImageView
+import android.view.View
 import android.widget.TextView
-import android.widget.Toast
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.DocumentSnapshot
-import com.google.firebase.firestore.firestore
-import java.io.File
-import java.io.FileOutputStream
+import androidx.lifecycle.lifecycleScope
+import com.example.librisproyecto.data.AuthRepository
+import com.example.librisproyecto.data.PerfilRepository
+import com.example.librisproyecto.data.PerfilUsuario
+import com.example.librisproyecto.data.Validaciones
+import com.example.librisproyecto.data.mensajeDeError
+import com.example.librisproyecto.ui.mostrarMensaje
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.imageview.ShapeableImageView
+import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
+import kotlinx.coroutines.launch
 
+/** Perfil del alumno: foto (Firebase Storage), datos, cambio de correo/contraseña y cierre de sesión. */
 class ajustes : AppCompatActivity() {
 
-    private val auth by lazy { Firebase.auth }
-    private val db by lazy { Firebase.firestore }
+    private val auth by lazy { AuthRepository(this) }
+    private val perfilRepo by lazy { PerfilRepository(this) }
 
-    private lateinit var ivFotoPerfil: ImageView
-    private lateinit var tvNombreEstudiante: TextView
-    private lateinit var tvMatriculaEstudiante: TextView
-    private lateinit var tvCarreraEstudiante: TextView
+    private lateinit var ivFotoPerfil: ShapeableImageView
+    private lateinit var pbFoto: View
+    private var perfil: PerfilUsuario? = null
+    private var subiendoFoto = false
 
-    // Selector de imagen desde la galería
-    private val seleccionarFotoLauncher =
-        registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-            if (uri != null) {
-                guardarYMostrarFoto(uri)
-            }
+    private val seleccionarFoto =
+        registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+            if (uri != null) subirFoto(uri)
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_ajustes)
 
-        val btnSalir = findViewById<ImageView?>(R.id.btnSalirAjustes)
-        val btnHistorial = findViewById<Button>(R.id.btnVerHistorial)
-        val btnCerrarSesion = findViewById<Button>(R.id.btnCerrarSesion)
+        val usuario = auth.usuarioActual
+        if (usuario == null) {
+            irAlLogin(); return
+        }
 
         ivFotoPerfil = findViewById(R.id.ivFotoPerfil)
-        tvNombreEstudiante = findViewById(R.id.tvNombrePerfil)
-        tvMatriculaEstudiante = findViewById(R.id.tvMatriculaPerfil)
-        tvCarreraEstudiante = findViewById(R.id.tvCarreraPerfil)
+        pbFoto = findViewById(R.id.pbFotoPerfil)
 
-        cargarDatosAlumno()
-        cargarFotoGuardada()
-
-        // Al tocar el recuadro de foto, abre la galería para elegir imagen personalizada
-        ivFotoPerfil.setOnClickListener {
-            seleccionarFotoLauncher.launch("image/*")
-        }
-
-        btnSalir?.setOnClickListener {
-            finish()
-        }
-
-        btnHistorial.setOnClickListener {
-            val intent = Intent(this, historial::class.java)
-            startActivity(intent)
-        }
-
-        btnCerrarSesion.setOnClickListener {
-            val prefs = getSharedPreferences("LibrisSession", Context.MODE_PRIVATE)
-            prefs.edit().clear().apply()
-            auth.signOut()
-
-            val intent = Intent(this, MainActivity::class.java)
-            intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-            startActivity(intent)
-            finish()
-        }
-    }
-
-    private fun obtenerIdentificadorCuenta(): String {
-        val prefs = getSharedPreferences("LibrisSession", Context.MODE_PRIVATE)
-        val uid = prefs.getString("uid", null)?.trim().orEmpty()
-        val matricula = prefs.getString("matricula", null)?.trim().orEmpty()
-        return when {
-            uid.isNotEmpty() -> uid
-            matricula.isNotEmpty() -> matricula
-            !auth.currentUser?.uid.isNullOrBlank() -> auth.currentUser!!.uid
-            else -> "invitado"
-        }
-    }
-
-    private fun cargarDatosAlumno() {
-        val prefs = getSharedPreferences("LibrisSession", Context.MODE_PRIVATE)
-        val uidSesion = prefs.getString("uid", null)?.trim().orEmpty().ifEmpty {
-            auth.currentUser?.uid.orEmpty()
-        }
-        val nombreSesion = prefs.getString("nombreCompleto", "")?.trim().orEmpty()
-        val matriculaSesion = prefs.getString("matricula", "")?.trim().orEmpty()
-        val carreraSesion = prefs.getString("carrera", "")?.trim().orEmpty()
-        val correoSesion = prefs.getString("correo", "")?.trim().orEmpty()
-
-        if (uidSesion.isEmpty() && matriculaSesion.isEmpty() && correoSesion.isEmpty()) {
-            tvNombreEstudiante.text = "Invitado"
-            tvMatriculaEstudiante.text = "Sin sesión"
-            tvCarreraEstudiante.text = "Sin carrera"
-            return
-        }
-
-        // Muestra de inmediato lo que ya tenemos guardado en la sesión local
-        if (nombreSesion.isNotEmpty()) tvNombreEstudiante.text = nombreSesion
-        if (matriculaSesion.isNotEmpty()) tvMatriculaEstudiante.text = matriculaSesion
-        if (carreraSesion.isNotEmpty()) tvCarreraEstudiante.text = carreraSesion
-
-        // Sincroniza desde Cloud Firestore para asegurar datos actualizados de esa cuenta
-        if (uidSesion.isNotEmpty()) {
-            db.collection("usuarios")
-                .document(uidSesion)
-                .get()
-                .addOnSuccessListener { doc ->
-                    if (doc != null && doc.exists()) {
-                        aplicarYGuardarDatosDocumento(doc, uidSesion)
-                    } else if (matriculaSesion.isNotEmpty()) {
-                        buscarPorMatricula(matriculaSesion)
-                    }
-                }
-                .addOnFailureListener { e ->
-                    Toast.makeText(this, "Error al cargar perfil: ${e.message}", Toast.LENGTH_SHORT).show()
-                }
-        } else if (matriculaSesion.isNotEmpty()) {
-            buscarPorMatricula(matriculaSesion)
-        }
-    }
-
-    private fun buscarPorMatricula(matricula: String) {
-        db.collection("usuarios")
-            .whereEqualTo("matricula", matricula)
-            .limit(1)
-            .get()
-            .addOnSuccessListener { snapshot ->
-                val doc = snapshot.documents.firstOrNull()
-                if (doc != null) {
-                    aplicarYGuardarDatosDocumento(doc, doc.getString("uid") ?: doc.id)
-                }
+        findViewById<View>(R.id.btnSalirAjustes).setOnClickListener { finish() }
+        val abrirSelector = View.OnClickListener {
+            if (!subiendoFoto) {
+                seleccionarFoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             }
-            .addOnFailureListener { e ->
-                Toast.makeText(this, "Error al cargar perfil: ${e.message}", Toast.LENGTH_SHORT).show()
+        }
+        ivFotoPerfil.setOnClickListener(abrirSelector)
+        findViewById<View>(R.id.btnCambiarFoto).setOnClickListener(abrirSelector)
+        findViewById<View>(R.id.filaCorreo).setOnClickListener { dialogoCambiarCorreo() }
+        findViewById<View>(R.id.filaContrasena).setOnClickListener { dialogoCambiarContrasena() }
+        findViewById<View>(R.id.btnVerHistorial).setOnClickListener {
+            startActivity(Intent(this, historial::class.java))
+        }
+        findViewById<View>(R.id.btnCerrarSesion).setOnClickListener { confirmarCierreSesion() }
+
+        auth.sesion.perfilEnCache()?.let { mostrarPerfil(it) }
+        cargarPerfil()
+    }
+
+    private fun cargarPerfil() {
+        lifecycleScope.launch {
+            try {
+                val usuario = auth.recargarUsuario() ?: return@launch irAlLogin()
+                val actualizado = auth.sincronizarPerfil(usuario)
+                mostrarPerfil(actualizado)
+            } catch (e: Exception) {
+                mostrarMensaje(mensajeDeError(e), error = true)
             }
+            perfil?.let { p ->
+                runCatching { perfilRepo.cargarFoto(p.uid, p.fotoUrl) }
+                    .onSuccess { bitmap -> bitmap?.let(::mostrarFoto) }
+            }
+        }
     }
 
-    private fun aplicarYGuardarDatosDocumento(doc: DocumentSnapshot, uidFinal: String) {
-        val nombreCompleto = doc.getString("nombreCompleto")?.trim()
-            ?: "${doc.getString("nombre") ?: ""} ${doc.getString("apellido") ?: ""}".trim()
-        val matricula = doc.getString("matricula")?.trim().orEmpty()
-        val carrera = doc.getString("carrera")?.trim().orEmpty()
-        val universidad = doc.getString("universidad")?.trim().orEmpty()
-        val correo = doc.getString("correo")?.trim().orEmpty()
-
-        tvNombreEstudiante.text = nombreCompleto.ifEmpty { "Alumno" }
-        tvMatriculaEstudiante.text = matricula.ifEmpty { "Sin matrícula" }
-        tvCarreraEstudiante.text = carrera.ifEmpty { "Sin carrera" }
-
-        val prefs = getSharedPreferences("LibrisSession", Context.MODE_PRIVATE)
-        prefs.edit()
-            .putString("uid", uidFinal)
-            .putString("nombreCompleto", nombreCompleto)
-            .putString("matricula", matricula)
-            .putString("carrera", carrera)
-            .putString("universidad", universidad)
-            .putString("correo", correo)
-            .apply()
+    private fun mostrarPerfil(p: PerfilUsuario) {
+        perfil = p
+        val texto = { valor: String, vacio: String -> valor.ifBlank { vacio } }
+        findViewById<TextView>(R.id.tvNombrePerfil).text = texto(p.nombreCompleto, "Alumno")
+        findViewById<TextView>(R.id.tvNombreCompletoPerfil).text = texto(p.nombreCompleto, "Sin nombre")
+        findViewById<TextView>(R.id.tvMatriculaPerfil).text = texto(p.matricula, "Sin matrícula")
+        findViewById<TextView>(R.id.tvCarreraPerfil).text = texto(p.carrera, "Sin carrera")
+        findViewById<TextView>(R.id.tvUniversidadPerfil).text = texto(p.universidad, "Sin universidad")
+        findViewById<TextView>(R.id.tvCorreoPerfil).text = texto(auth.usuarioActual?.email ?: p.correo, "Sin correo")
     }
 
-    private fun obtenerArchivoFoto(): File {
-        val idCuenta = obtenerIdentificadorCuenta()
-        return File(filesDir, "perfil_$idCuenta.jpg")
+    private fun mostrarFoto(bitmap: Bitmap) {
+        ivFotoPerfil.setImageBitmap(bitmap)
     }
 
-    private fun cargarFotoGuardada() {
-        val archivo = obtenerArchivoFoto()
-        if (archivo.exists()) {
-            val bitmap = BitmapFactory.decodeFile(archivo.absolutePath)
-            if (bitmap != null) {
-                runOnUiThread {
-                    ivFotoPerfil.setPadding(0, 0, 0, 0)
-                    ivFotoPerfil.setImageBitmap(bitmap)
+    private fun subirFoto(uri: Uri) {
+        val uid = auth.usuarioActual?.uid ?: return irAlLogin()
+        subiendoFoto = true
+        pbFoto.visibility = View.VISIBLE
+        ivFotoPerfil.alpha = 0.5f
+        lifecycleScope.launch {
+            try {
+                mostrarFoto(perfilRepo.subirFoto(uid, uri))
+                mostrarMensaje("Foto de perfil actualizada")
+            } catch (e: Exception) {
+                mostrarMensaje(mensajeDeError(e), error = true)
+            } finally {
+                subiendoFoto = false
+                pbFoto.visibility = View.GONE
+                ivFotoPerfil.alpha = 1f
+            }
+        }
+    }
+
+    // ---------------- Cambiar correo ----------------
+
+    private fun dialogoCambiarCorreo() {
+        val vista = layoutInflater.inflate(R.layout.dialog_cambiar_correo, null)
+        val tilCorreo = vista.findViewById<TextInputLayout>(R.id.tilNuevoCorreo)
+        val etCorreo = vista.findViewById<TextInputEditText>(R.id.etNuevoCorreo)
+        val tilContrasena = vista.findViewById<TextInputLayout>(R.id.tilContrasenaActualCorreo)
+        val etContrasena = vista.findViewById<TextInputEditText>(R.id.etContrasenaActualCorreo)
+
+        mostrarDialogoConValidacion("Cambiar correo", vista, "Enviar enlace") { dialogo ->
+            val correo = etCorreo.text?.toString()?.trim().orEmpty()
+            val contrasena = etContrasena.text?.toString().orEmpty()
+            tilCorreo.error = if (Validaciones.esCorreo(correo)) null else "Escribe un correo válido"
+            tilContrasena.error = if (contrasena.isNotEmpty()) null else "Escribe tu contraseña actual"
+            if (tilCorreo.error != null || tilContrasena.error != null) return@mostrarDialogoConValidacion
+
+            bloquearDialogo(dialogo, true)
+            lifecycleScope.launch {
+                try {
+                    auth.cambiarCorreo(correo, contrasena)
+                    dialogo.dismiss()
+                    MaterialAlertDialogBuilder(this@ajustes)
+                        .setIcon(R.drawable.ic_email)
+                        .setTitle("Revisa tu correo")
+                        .setMessage(
+                            "Enviamos un enlace de verificación a $correo. Tu correo se actualizará " +
+                                "cuando abras ese enlace; después vuelve a esta pantalla para verlo reflejado."
+                        )
+                        .setPositiveButton("Entendido", null)
+                        .show()
+                } catch (e: Exception) {
+                    bloquearDialogo(dialogo, false)
+                    val mensaje = mensajeDeError(e)
+                    if (mensaje.contains("correo", true)) tilCorreo.error = mensaje else tilContrasena.error = mensaje
                 }
             }
         }
     }
 
-    private fun guardarYMostrarFoto(uri: Uri) {
-        try {
-            contentResolver.openInputStream(uri)?.use { inputStream ->
-                val bitmap = BitmapFactory.decodeStream(inputStream)
-                if (bitmap != null) {
-                    FileOutputStream(obtenerArchivoFoto()).use { out ->
-                        bitmap.compress(Bitmap.CompressFormat.JPEG, 85, out)
-                    }
-                    runOnUiThread {
-                        ivFotoPerfil.setPadding(0, 0, 0, 0)
-                        ivFotoPerfil.setImageBitmap(bitmap)
-                        Toast.makeText(this, "Foto de perfil actualizada", Toast.LENGTH_SHORT).show()
-                    }
+    // ---------------- Cambiar contraseña ----------------
+
+    private fun dialogoCambiarContrasena() {
+        val vista = layoutInflater.inflate(R.layout.dialog_cambiar_contrasena, null)
+        val tilActual = vista.findViewById<TextInputLayout>(R.id.tilContrasenaActual)
+        val tilNueva = vista.findViewById<TextInputLayout>(R.id.tilNuevaContrasena)
+        val tilConfirmar = vista.findViewById<TextInputLayout>(R.id.tilConfirmarContrasena)
+        val texto = { til: TextInputLayout -> til.editText?.text?.toString().orEmpty() }
+
+        mostrarDialogoConValidacion("Cambiar contraseña", vista, "Guardar") { dialogo ->
+            val actual = texto(tilActual)
+            val nueva = texto(tilNueva)
+            tilActual.error = if (actual.isNotEmpty()) null else "Escribe tu contraseña actual"
+            tilNueva.error = when {
+                !Validaciones.contrasenaValida(nueva) -> "Mínimo 6 caracteres"
+                nueva == actual -> "Debe ser diferente a la actual"
+                else -> null
+            }
+            tilConfirmar.error = if (texto(tilConfirmar) == nueva) null else "Las contraseñas no coinciden"
+            if (listOf(tilActual, tilNueva, tilConfirmar).any { it.error != null }) return@mostrarDialogoConValidacion
+
+            bloquearDialogo(dialogo, true)
+            lifecycleScope.launch {
+                try {
+                    auth.cambiarContrasena(actual, nueva)
+                    dialogo.dismiss()
+                    mostrarMensaje("Contraseña actualizada correctamente")
+                } catch (e: Exception) {
+                    bloquearDialogo(dialogo, false)
+                    val mensaje = mensajeDeError(e)
+                    if (mensaje.contains("débil", true)) tilNueva.error = mensaje else tilActual.error = mensaje
                 }
             }
-        } catch (e: Exception) {
-            runOnUiThread {
-                Toast.makeText(this, "No se pudo cargar la imagen: ${e.message}", Toast.LENGTH_SHORT).show()
-            }
         }
+    }
+
+    /** Diálogo que no se cierra al pulsar el botón principal hasta que la validación pasa. */
+    private fun mostrarDialogoConValidacion(
+        titulo: String,
+        vista: View,
+        textoAccion: String,
+        alConfirmar: (AlertDialog) -> Unit
+    ) {
+        val dialogo = MaterialAlertDialogBuilder(this)
+            .setTitle(titulo)
+            .setView(vista)
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton(textoAccion, null)
+            .create()
+        dialogo.setOnShowListener {
+            dialogo.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { alConfirmar(dialogo) }
+        }
+        dialogo.show()
+    }
+
+    private fun bloquearDialogo(dialogo: AlertDialog, bloqueado: Boolean) {
+        dialogo.setCancelable(!bloqueado)
+        dialogo.getButton(AlertDialog.BUTTON_POSITIVE)?.apply {
+            if (bloqueado) {
+                if (tag == null) tag = text
+                text = "Procesando…"
+            } else {
+                (tag as? CharSequence)?.let { text = it }
+                tag = null
+            }
+            isEnabled = !bloqueado
+        }
+        dialogo.getButton(AlertDialog.BUTTON_NEGATIVE)?.isEnabled = !bloqueado
+    }
+
+    // ---------------- Cerrar sesión ----------------
+
+    private fun confirmarCierreSesion() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Cerrar sesión")
+            .setMessage("¿Quieres cerrar tu sesión en este dispositivo?")
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Cerrar sesión") { _, _ ->
+                auth.cerrarSesion()
+                irAlLogin()
+            }
+            .show()
+    }
+
+    private fun irAlLogin() {
+        val intent = Intent(this, MainActivity::class.java)
+        intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+        startActivity(intent)
+        finish()
     }
 }

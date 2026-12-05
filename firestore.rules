@@ -1,0 +1,202 @@
+rules_version = '2';
+
+// Reglas de seguridad de Cloud Firestore para Libris.
+// Publicar en Firebase Console > Firestore Database > Reglas (o con `firebase deploy --only firestore:rules`).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Funciones auxiliares ----------
+    function autenticado() {
+      return request.auth != null;
+    }
+
+    function esDueno(uid) {
+      return autenticado() && request.auth.uid == uid;
+    }
+
+    // Administradores: documento en /administradores/{uid} creado desde la consola
+    // o custom claim `admin: true` asignado con el Admin SDK.
+    function esAdmin() {
+      return autenticado() && (
+        request.auth.token.get('admin', false) == true ||
+        exists(/databases/$(database)/documents/administradores/$(request.auth.uid))
+      );
+    }
+
+    function correoDelToken() {
+      return request.auth.token.get('email', '');
+    }
+
+    function rutaUsuario(uid) {
+      return /databases/$(database)/documents/usuarios/$(uid);
+    }
+
+    function textoValido(valor, maximo) {
+      return valor is string && valor.size() > 0 && valor.size() <= maximo;
+    }
+
+    // ---------- Administradores (solo lectura; se gestionan desde la consola) ----------
+    match /administradores/{uid} {
+      allow read: if esDueno(uid) || esAdmin();
+      allow write: if false;
+    }
+
+    // ---------- Perfiles de usuario ----------
+    match /usuarios/{uid} {
+      allow read: if esDueno(uid) || esAdmin();
+
+      // Registro: el usuario solo crea su propio perfil y no puede asignarse un rol.
+      allow create: if esDueno(uid)
+        && request.resource.data.keys().hasOnly([
+             'uid', 'nombre', 'apellido', 'nombreCompleto', 'matricula',
+             'carrera', 'universidad', 'correo', 'fechaRegistro'])
+        && request.resource.data.uid == uid
+        && request.resource.data.correo == correoDelToken()
+        && textoValido(request.resource.data.matricula, 20);
+
+      // El usuario solo puede cambiar su foto y sincronizar el correo verificado por Firebase Auth.
+      allow update: if esAdmin() || (
+        esDueno(uid)
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['fotoUrl', 'correo', 'fechaActualizacion'])
+        && request.resource.data.get('correo', '') in [resource.data.get('correo', ''), correoDelToken()]
+      );
+
+      allow delete: if esAdmin();
+    }
+
+    // ---------- Índice matrícula -> correo (inicio de sesión con matrícula) ----------
+    match /matriculas/{matricula} {
+      // Lectura puntual sin sesión para poder resolver la matrícula; prohibido listar.
+      allow get: if true;
+      allow list: if false;
+
+      allow create: if autenticado()
+        && request.resource.data.keys().hasOnly(['uid', 'correo'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.correo == correoDelToken()
+        && getAfter(rutaUsuario(request.auth.uid)).data.matricula == matricula;
+
+      allow update: if autenticado()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'correo'])
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.correo == correoDelToken();
+
+      allow delete: if esAdmin();
+    }
+
+    // ---------- Catálogo ----------
+    match /libros/{libroId} {
+      allow read: if autenticado();
+      allow write: if esAdmin();
+    }
+
+    // ---------- Préstamos (solo los crea/modifica un administrador) ----------
+    match /prestamos/{prestamoId} {
+      allow read: if autenticado() && (resource.data.usuarioId == request.auth.uid || esAdmin());
+      allow write: if esAdmin();
+    }
+
+    // ---------- Solicitudes ----------
+    function rutaBloqueo(tipo, libroId) {
+      return /databases/$(database)/documents/solicitudesPendientes/$(request.auth.uid + '_' + tipo + '_' + libroId);
+    }
+
+    function datosBaseValidos(d) {
+      return d.usuarioId == request.auth.uid
+        && d.estado == 'pendiente'
+        && d.comentarioAdministrador == ''
+        && d.fechaCreacion == request.time
+        && d.fechaActualizacion == request.time
+        && d.nombreUsuario is string && d.nombreUsuario.size() <= 120
+        && d.matricula == get(rutaUsuario(request.auth.uid)).data.get('matricula', '')
+        && d.datosLibro is map;
+    }
+
+    // Evita duplicados: la solicitud y su bloqueo se crean juntos y el bloqueo no puede existir antes.
+    function bloqueoValido(id, d) {
+      return d.libroId is string
+        && !exists(rutaBloqueo(d.tipo, d.libroId))
+        && getAfter(rutaBloqueo(d.tipo, d.libroId)).data.solicitudId == id;
+    }
+
+    // Igual que Libro.desde en la app: los libros antiguos sin "disponible" usan "estado".
+    function libroDisponible(libro) {
+      return ('disponible' in libro) ? libro.disponible == true
+                                     : libro.get('estado', '').lower() != 'prestado';
+    }
+
+    function prestamoValido(id, d) {
+      return d.keys().hasOnly(['usuarioId', 'nombreUsuario', 'matricula', 'tipo', 'libroId', 'datosLibro',
+                               'estado', 'comentarioAdministrador', 'fechaCreacion', 'fechaActualizacion'])
+        && bloqueoValido(id, d)
+        && libroDisponible(get(/databases/$(database)/documents/libros/$(d.libroId)).data);
+    }
+
+    function devolucionValida(id, d) {
+      return d.keys().hasOnly(['usuarioId', 'nombreUsuario', 'matricula', 'tipo', 'libroId', 'prestamoId',
+                               'datosLibro', 'estado', 'comentarioAdministrador', 'fechaCreacion',
+                               'fechaActualizacion'])
+        && d.prestamoId is string
+        && bloqueoValido(id, d)
+        && get(/databases/$(database)/documents/prestamos/$(d.prestamoId)).data.usuarioId == request.auth.uid
+        && get(/databases/$(database)/documents/prestamos/$(d.prestamoId)).data.estado == 'activo'
+        && get(/databases/$(database)/documents/prestamos/$(d.prestamoId)).data.libroId == d.libroId;
+    }
+
+    function donacionValida(d) {
+      return d.keys().hasOnly(['usuarioId', 'nombreUsuario', 'matricula', 'tipo', 'datosLibro',
+                               'estado', 'comentarioAdministrador', 'fechaCreacion', 'fechaActualizacion'])
+        && d.datosLibro.keys().hasOnly(['titulo', 'autor', 'isbn', 'editorial', 'descripcion', 'fotoUrl'])
+        && textoValido(d.datosLibro.titulo, 200)
+        && textoValido(d.datosLibro.autor, 150)
+        && d.datosLibro.isbn is string && d.datosLibro.isbn.size() >= 10 && d.datosLibro.isbn.size() <= 13
+        && d.datosLibro.get('descripcion', '').size() <= 500
+        && d.datosLibro.get('editorial', '').size() <= 150;
+    }
+
+    match /solicitudes/{solicitudId} {
+      // Cada usuario solo puede leer sus solicitudes (las consultas deben filtrar por usuarioId).
+      allow read: if autenticado() && (resource.data.usuarioId == request.auth.uid || esAdmin());
+
+      allow create: if autenticado()
+        && datosBaseValidos(request.resource.data)
+        && (
+          (request.resource.data.tipo == 'prestamo' && prestamoValido(solicitudId, request.resource.data)) ||
+          (request.resource.data.tipo == 'devolucion' && devolucionValida(solicitudId, request.resource.data)) ||
+          (request.resource.data.tipo == 'donacion' && donacionValida(request.resource.data))
+        );
+
+      // Aprobar, rechazar o completar es exclusivo de administradores.
+      allow update, delete: if esAdmin();
+    }
+
+    // Bloqueos de solicitudes pendientes: id = {uid}_{tipo}_{libroId}
+    match /solicitudesPendientes/{bloqueoId} {
+      allow get: if autenticado() && (bloqueoId.matches(request.auth.uid + '_.*') || esAdmin());
+      allow list: if esAdmin();
+
+      allow create: if autenticado()
+        && request.resource.data.keys().hasOnly(['usuarioId', 'solicitudId', 'libroId', 'tipo'])
+        && request.resource.data.usuarioId == request.auth.uid
+        && request.resource.data.tipo in ['prestamo', 'devolucion']
+        && bloqueoId == request.auth.uid + '_' + request.resource.data.tipo + '_' + request.resource.data.libroId
+        && getAfter(/databases/$(database)/documents/solicitudes/$(request.resource.data.solicitudId)).data.usuarioId == request.auth.uid;
+
+      allow update: if false;
+      allow delete: if esAdmin();
+    }
+
+    // ---------- Colecciones de la versión anterior (solo lectura histórica) ----------
+    match /movimientos/{id} {
+      allow read: if autenticado() && (resource.data.get('uid', '') == request.auth.uid || esAdmin());
+      allow write: if esAdmin();
+    }
+
+    match /donaciones/{id} {
+      allow read: if autenticado() && (resource.data.get('usuarioId', '') == request.auth.uid || esAdmin());
+      allow write: if esAdmin();
+    }
+  }
+}

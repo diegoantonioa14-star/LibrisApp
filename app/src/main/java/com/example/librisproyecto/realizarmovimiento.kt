@@ -1,163 +1,160 @@
 package com.example.librisproyecto
 
-import android.content.Context
+import android.content.Intent
 import android.os.Bundle
-import android.widget.Button
-import android.widget.EditText
-import android.widget.ImageView
-import android.widget.Toast
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.firestore
+import androidx.lifecycle.lifecycleScope
+import com.example.librisproyecto.data.Prestamo
+import com.example.librisproyecto.data.SolicitudesRepository
+import com.example.librisproyecto.data.TipoSolicitud
+import com.example.librisproyecto.data.Validaciones
+import com.example.librisproyecto.data.mensajeDeError
+import com.example.librisproyecto.ui.RecordatoriosPrestamo
+import com.example.librisproyecto.ui.animarEntrada
+import com.example.librisproyecto.ui.aplicarEtiqueta
+import com.example.librisproyecto.ui.formatoFecha
+import com.example.librisproyecto.ui.mostrarCarga
+import com.example.librisproyecto.ui.mostrarMensaje
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.firebase.firestore.ListenerRegistration
+import kotlinx.coroutines.launch
 
+/**
+ * Préstamos activos del alumno (colección `prestamos`, creada por la biblioteca al aprobar)
+ * y solicitudes de devolución. El préstamo se pide desde el catálogo.
+ */
 class activity_realizarmovimiento : AppCompatActivity() {
 
-    private val db by lazy { Firebase.firestore }
-    private val auth by lazy { Firebase.auth }
+    private val repo by lazy { SolicitudesRepository(this) }
+    private var escucha: ListenerRegistration? = null
+    private var primeraCarga = true
+
+    private lateinit var contenedor: LinearLayout
+    private lateinit var estadoVacio: View
+    private lateinit var progreso: View
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_realizarmovimiento)
 
-        val btnSalir = findViewById<ImageView?>(R.id.btnSalirMovimiento)
-        val etNombre = findViewById<EditText>(R.id.etNombreLibro)
-        val etAutor = findViewById<EditText>(R.id.etAutorLibro)
-        val etEditorial = findViewById<EditText>(R.id.etEditorialLibro)
-        val btnPrestar = findViewById<Button>(R.id.btnPedirPrestado)
-        val btnDevolver = findViewById<Button>(R.id.btnDevolverLibro)
+        contenedor = findViewById(R.id.contenedorPrestamos)
+        estadoVacio = findViewById(R.id.estadoVacioPrestamos)
+        progreso = findViewById(R.id.pbPrestamos)
 
-        btnSalir?.setOnClickListener {
-            finish()
-        }
-
-        btnPrestar.setOnClickListener {
-            procesarMovimiento("Préstamo", etNombre, etAutor, etEditorial, btnPrestar, btnDevolver)
-        }
-
-        btnDevolver.setOnClickListener {
-            procesarMovimiento("Devolución", etNombre, etAutor, etEditorial, btnPrestar, btnDevolver)
+        findViewById<View>(R.id.btnSalirMovimiento).setOnClickListener { finish() }
+        findViewById<View>(R.id.btnIrCatalogo).setOnClickListener {
+            startActivity(Intent(this, activity_catalogolibros::class.java))
         }
     }
 
-    private fun procesarMovimiento(
-        tipo: String,
-        etNombre: EditText,
-        etAutor: EditText,
-        etEditorial: EditText,
-        btnPrestar: Button,
-        btnDevolver: Button
-    ) {
-        val nombre = etNombre.text.toString().trim()
-        val autor = etAutor.text.toString().trim()
-        val editorial = etEditorial.text.toString().trim()
-
-        if (nombre.isEmpty() || autor.isEmpty() || editorial.isEmpty()) {
-            Toast.makeText(this, "Por favor completa todos los datos del libro", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        val prefs = getSharedPreferences("LibrisSession", Context.MODE_PRIVATE)
-        val uid = prefs.getString("uid", null) ?: auth.currentUser?.uid
-        val nombreCompleto = prefs.getString("nombreCompleto", "") ?: ""
-        val matricula = prefs.getString("matricula", "") ?: ""
-        val carrera = prefs.getString("carrera", "") ?: ""
-        val universidad = prefs.getString("universidad", "") ?: ""
-        val correo = prefs.getString("correo", "") ?: ""
-
-        if (uid.isNullOrBlank() && matricula.isBlank() && correo.isBlank()) {
-            Toast.makeText(this, "No se encontró una sesión activa. Inicia sesión de nuevo.", Toast.LENGTH_LONG).show()
-            return
-        }
-
-        btnPrestar.isEnabled = false
-        btnDevolver.isEnabled = false
-
-        val movimientoData = hashMapOf(
-            "tipo" to tipo, // "Préstamo" o "Devolución"
-            "estado" to if (tipo == "Préstamo") "Activo" else "Devuelto",
-            "tituloLibro" to nombre,
-            "autor" to autor,
-            "editorial" to editorial,
-            "uid" to (uid ?: ""),
-            "nombreCompleto" to nombreCompleto,
-            "matricula" to matricula,
-            "carrera" to carrera,
-            "universidad" to universidad,
-            "correo" to correo,
-            "fechaRegistro" to FieldValue.serverTimestamp()
-        )
-
-        db.collection("movimientos")
-            .add(movimientoData)
-            .addOnSuccessListener { docRef ->
-                actualizarDisponibilidadLibro(
-                    titulo = nombre,
-                    autor = autor,
-                    editorial = editorial,
-                    esPrestamo = tipo == "Préstamo"
-                )
-
-                btnPrestar.isEnabled = true
-                btnDevolver.isEnabled = true
-
-                Toast.makeText(
-                    this,
-                    "$tipo registrado (${docRef.id.take(6)}): $nombre",
-                    Toast.LENGTH_LONG
-                ).show()
-
-                etNombre.text.clear()
-                etAutor.text.clear()
-                etEditorial.text.clear()
-            }
-            .addOnFailureListener { e ->
-                btnPrestar.isEnabled = true
-                btnDevolver.isEnabled = true
-                Toast.makeText(
-                    this,
-                    "Error al guardar movimiento: ${e.message}",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
+    override fun onStart() {
+        super.onStart()
+        escucha = runCatching {
+            repo.escucharPrestamosActivos(
+                alCambiar = { prestamos ->
+                    progreso.visibility = View.GONE
+                    mostrarPrestamos(prestamos)
+                    RecordatoriosPrestamo.verificar(this, prestamos)
+                },
+                alFallar = { e ->
+                    progreso.visibility = View.GONE
+                    findViewById<TextView>(R.id.tvEstadoVacioPrestamos).text = mensajeDeError(e)
+                    estadoVacio.visibility = View.VISIBLE
+                }
+            )
+        }.onFailure {
+            progreso.visibility = View.GONE
+            mostrarMensaje(mensajeDeError(it), error = true)
+        }.getOrNull()
     }
 
-    private fun actualizarDisponibilidadLibro(
-        titulo: String,
-        autor: String,
-        editorial: String,
-        esPrestamo: Boolean
-    ) {
-        val nuevoEstado = if (esPrestamo) "Prestado" else "Disponible"
-        val disponible = !esPrestamo
+    override fun onStop() {
+        super.onStop()
+        escucha?.remove()
+        escucha = null
+    }
 
-        db.collection("libros")
-            .whereEqualTo("titulo", titulo)
-            .limit(1)
-            .get()
-            .addOnSuccessListener { snapshot ->
-                val docLibro = snapshot.documents.firstOrNull()
-                if (docLibro != null) {
-                    docLibro.reference.update(
-                        mapOf(
-                            "estado" to nuevoEstado,
-                            "disponible" to disponible,
-                            "actualizadoEn" to FieldValue.serverTimestamp()
-                        )
-                    )
-                } else {
-                    // Si el libro aún no existía en 'libros', lo crea para reflejar su estado
-                    val libroNuevo = hashMapOf(
-                        "titulo" to titulo,
-                        "autor" to autor,
-                        "editorial" to editorial,
-                        "estado" to nuevoEstado,
-                        "disponible" to disponible,
-                        "creadoEn" to FieldValue.serverTimestamp()
-                    )
-                    db.collection("libros").add(libroNuevo)
+    private fun mostrarPrestamos(prestamos: List<Prestamo>) {
+        contenedor.removeAllViews()
+        estadoVacio.visibility = if (prestamos.isEmpty()) View.VISIBLE else View.GONE
+        prestamos.forEachIndexed { i, prestamo ->
+            val tarjeta = crearTarjeta(prestamo)
+            contenedor.addView(tarjeta)
+            if (primeraCarga) tarjeta.animarEntrada(i * 60L)
+        }
+        primeraCarga = false
+    }
+
+    private fun crearTarjeta(prestamo: Prestamo): View {
+        val vista = layoutInflater.inflate(R.layout.item_prestamo, contenedor, false)
+        vista.findViewById<TextView>(R.id.tvTituloPrestamo).text = prestamo.tituloLibro
+        vista.findViewById<TextView>(R.id.tvAutorPrestamo).text =
+            "${prestamo.autorLibro.ifBlank { "Autor desconocido" }} · Prestado el ${formatoFecha(prestamo.fechaPrestamo, "d MMM yyyy")}"
+
+        val vence = vista.findViewById<TextView>(R.id.tvVencePrestamo)
+        val limite = prestamo.fechaLimite
+        if (limite == null) {
+            vence.text = "Sin fecha límite"
+            vence.aplicarEtiqueta(R.color.libris_surface_variant, R.color.libris_text_secondary)
+        } else {
+            val dias = Validaciones.diasRestantes(limite)
+            vence.text = when {
+                dias < 0 -> "Vencido hace ${-dias} día(s)"
+                dias == 0L -> "Vence hoy"
+                dias == 1L -> "Vence mañana"
+                else -> "Vence en $dias días · ${formatoFecha(limite, "d MMM")}"
+            }
+            when {
+                dias < 0 -> vence.aplicarEtiqueta(R.color.libris_error_container, R.color.libris_error)
+                dias <= 2 -> vence.aplicarEtiqueta(R.color.libris_warning_container, R.color.libris_warning)
+                else -> vence.aplicarEtiqueta(R.color.libris_success_container, R.color.libris_success)
+            }
+        }
+
+        val boton = vista.findViewById<MaterialButton>(R.id.btnSolicitarDevolucion)
+        boton.setOnClickListener { confirmarDevolucion(prestamo, boton) }
+        // Si ya hay una devolución pendiente, el botón se desactiva
+        lifecycleScope.launch {
+            val pendiente = runCatching {
+                repo.tieneSolicitudPendiente(TipoSolicitud.DEVOLUCION, prestamo.libroId)
+            }.getOrDefault(false)
+            if (pendiente) marcarDevolucionPendiente(boton)
+        }
+        return vista
+    }
+
+    private fun marcarDevolucionPendiente(boton: MaterialButton) {
+        boton.isEnabled = false
+        boton.text = "Devolución pendiente de confirmar"
+        boton.icon = null
+    }
+
+    private fun confirmarDevolucion(prestamo: Prestamo, boton: MaterialButton) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Solicitar devolución")
+            .setMessage(
+                "Entrega \"${prestamo.tituloLibro}\" en la biblioteca. El libro se marcará como devuelto " +
+                    "cuando un administrador confirme que lo recibió."
+            )
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Enviar solicitud") { _, _ ->
+                boton.mostrarCarga(true, "Enviando…")
+                lifecycleScope.launch {
+                    try {
+                        repo.solicitarDevolucion(prestamo)
+                        boton.mostrarCarga(false)
+                        marcarDevolucionPendiente(boton)
+                        mostrarMensaje("Solicitud de devolución enviada")
+                    } catch (e: Exception) {
+                        boton.mostrarCarga(false)
+                        mostrarMensaje(mensajeDeError(e), error = true)
+                    }
                 }
             }
+            .show()
     }
 }

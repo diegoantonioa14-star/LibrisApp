@@ -1,142 +1,141 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="#FFFFFF"
-    android:padding="24dp">
+    android:background="@color/libris_background"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
 
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:layout_marginBottom="24dp">
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="LIBRIS"
-            android:textColor="#7D4948"
-            android:textSize="22sp"
-            android:textStyle="bold" />
+    <!-- ENCABEZADO -->
+    <LinearLayout style="@style/Libris.Header">
 
         <ImageView
             android:id="@+id/btnSalirHistorial"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:src="@android:drawable/ic_menu_revert"
-            android:contentDescription="Regresar" />
+            style="@style/Libris.HeaderIcon"
+            android:contentDescription="Regresar"
+            android:src="@drawable/ic_arrow_back" />
+
+        <TextView
+            style="@style/Libris.HeaderTitle"
+            android:text="Mis solicitudes" />
+
+        <ImageView
+            android:layout_width="30dp"
+            android:layout_height="24dp"
+            android:layout_marginEnd="12dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_libris_logo" />
     </LinearLayout>
 
+    <View style="@style/Libris.Divider" />
 
-    <TextView
-        android:layout_width="wrap_content"
+    <HorizontalScrollView
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Mis Préstamos y Donaciones"
-        android:textColor="#7D4948"
-        android:textSize="20sp"
-        android:textStyle="bold"
-        android:layout_gravity="center_horizontal"
-        android:layout_marginBottom="20dp" />
+        android:scrollbars="none">
 
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/grupoFiltros"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="20dp"
+            android:paddingTop="14dp"
+            app:checkedChip="@+id/chipTodas"
+            app:selectionRequired="true"
+            app:singleLine="true"
+            app:singleSelection="true">
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipTodas"
+                        style="@style/Libris.FiltroChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Todas" />
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipPendientes"
+                        style="@style/Libris.FiltroChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Pendientes" />
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipAprobadas"
+                        style="@style/Libris.FiltroChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Aprobadas" />
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipRechazadas"
+                        style="@style/Libris.FiltroChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Rechazadas" />
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipCompletadas"
+                        style="@style/Libris.FiltroChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Completadas" />
+        </com.google.android.material.chip.ChipGroup>
+    </HorizontalScrollView>
 
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_weight="1"
+        android:scrollbars="none">
 
         <LinearLayout
-            android:id="@+id/contenedorHistorial"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:paddingHorizontal="20dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="20dp">
 
-            <TextView
+            <com.google.android.material.progressindicator.CircularProgressIndicator
+                android:id="@+id/pbHistorial"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Préstamos Activos"
-                android:textColor="#7D4948"
-                android:textStyle="bold"
-                android:textSize="16sp"
-                android:layout_marginBottom="8dp" />
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="32dp"
+                android:indeterminate="true"
+                app:indicatorColor="@color/libris_primary" />
 
             <LinearLayout
+                android:id="@+id/estadoVacioHistorial"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:background="@drawable/bg_card_tinted"
+                android:gravity="center_horizontal"
                 android:orientation="vertical"
-                android:background="#F5F1F1"
-                android:padding="12dp"
-                android:layout_marginBottom="16dp">
+                android:padding="28dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:layout_width="56dp"
+                    android:layout_height="56dp"
+                    android:background="@drawable/bg_icon_circle"
+                    android:importantForAccessibility="no"
+                    android:padding="14dp"
+                    android:src="@drawable/ic_history"
+                    app:tint="@color/libris_primary" />
 
                 <TextView
+                    android:id="@+id/tvEstadoVacioHistorial"
+                    style="@style/Libris.Text.Body"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Cien años de soledad"
-                    android:textColor="#333333"
-                    android:textStyle="bold"
-                    android:textSize="15sp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Autor: Gabriel García Márquez"
-                    android:textColor="#666666"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Tiempo restante: 3 días para devolver"
-                    android:textColor="#D32F2F"
-                    android:textStyle="bold"
-                    android:textSize="13sp"
-                    android:layout_marginTop="4dp" />
+                    android:layout_marginTop="14dp"
+                    android:gravity="center"
+                    android:text="Aún no has enviado solicitudes." />
             </LinearLayout>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Libros Donados"
-                android:textColor="#7D4948"
-                android:textStyle="bold"
-                android:textSize="16sp"
-                android:layout_marginBottom="8dp" />
 
             <LinearLayout
+                android:id="@+id/contenedorHistorial"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:background="#F5F1F1"
-                android:padding="12dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="El Principito"
-                    android:textColor="#333333"
-                    android:textStyle="bold"
-                    android:textSize="15sp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Editorial: Nostrafort"
-                    android:textColor="#666666"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Estado: Excelente (Foto registrada)"
-                    android:textColor="#388E3C"
-                    android:textStyle="bold"
-                    android:textSize="13sp"
-                    android:layout_marginTop="4dp" />
-            </LinearLayout>
-
+                android:orientation="vertical" />
         </LinearLayout>
     </ScrollView>
 

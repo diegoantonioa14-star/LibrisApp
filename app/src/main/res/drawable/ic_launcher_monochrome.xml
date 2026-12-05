@@ -1,0 +1,6 @@
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_libris_logo_blanco"
+    android:insetLeft="25dp"
+    android:insetRight="25dp"
+    android:insetTop="31dp"
+    android:insetBottom="31dp" />

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Overlay de confirmación que se anima con UiKit.mostrarExito() -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/overlayExito"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/libris_background"
+    android:clickable="true"
+    android:focusable="true"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="32dp"
+    android:visibility="gone">
+
+    <FrameLayout
+        android:id="@+id/circuloExito"
+        android:layout_width="112dp"
+        android:layout_height="112dp"
+        android:background="@drawable/bg_icon_circle">
+
+        <ImageView
+            android:layout_width="80dp"
+            android:layout_height="80dp"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_circulo_primario"
+            android:importantForAccessibility="no"
+            android:padding="20dp"
+            android:src="@drawable/ic_check"
+            app:tint="@color/libris_on_primary" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/tvTituloExito"
+        style="@style/Libris.Text.Display"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="28dp"
+        android:gravity="center"
+        android:textSize="26sp" />
+
+    <TextView
+        android:id="@+id/tvMensajeExito"
+        style="@style/Libris.Text.Body"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center" />
+</LinearLayout>

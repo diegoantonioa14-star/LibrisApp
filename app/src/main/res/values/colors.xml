@@ -1,10 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="purple_200">#FFBB86FC</color>
-    <color name="purple_500">#FF6200EE</color>
-    <color name="purple_700">#FF3700B3</color>
-    <color name="teal_200">#FF03DAC5</color>
-    <color name="teal_700">#FF018786</color>
+    <!-- Marca: vino del logotipo Libris -->
+    <color name="libris_primary">#7D4948</color>
+    <color name="libris_primary_dark">#5E3534</color>
+    <color name="libris_on_primary">#FFFFFF</color>
+    <color name="libris_primary_container">#F4E7E6</color>
+    <color name="libris_on_primary_container">#4A2726</color>
+
+    <!-- Superficies cálidas -->
+    <color name="libris_background">#FFFCFB</color>
+    <color name="libris_surface">#FFFFFF</color>
+    <color name="libris_surface_variant">#F6F0EF</color>
+    <color name="libris_band">#EBE3E2</color>
+    <color name="libris_outline">#E3D7D6</color>
+    <color name="libris_outline_strong">#CDBDBC</color>
+
+    <!-- Texto -->
+    <color name="libris_text">#2B1A1A</color>
+    <color name="libris_text_secondary">#7A6766</color>
+    <color name="libris_hint">#B5A4A3</color>
+
+    <!-- Estados -->
+    <color name="libris_success">#2E7D5B</color>
+    <color name="libris_success_container">#E3F2EA</color>
+    <color name="libris_warning">#A35F00</color>
+    <color name="libris_warning_container">#FFF0DA</color>
+    <color name="libris_error">#B3261E</color>
+    <color name="libris_error_container">#FBE4E2</color>
+    <color name="libris_info">#3D5A80</color>
+    <color name="libris_info_container">#E3EAF4</color>
+
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 </resources>

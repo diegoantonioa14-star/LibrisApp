@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+: la pantalla de inicio del sistema usa el mismo fondo que SplashActivity -->
+    <style name="Theme.Libris.Splash" parent="Theme.LibrisProyecto">
+        <item name="android:windowBackground">@color/libris_primary_dark</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/libris_primary_dark</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowSplashScreenBackground">@color/libris_primary_dark</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_icono</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/libris_primary_dark</item>
+    </style>
+</resources>

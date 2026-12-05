@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="tag_texto_original" type="id" />
+    <item name="tag_icono_original" type="id" />
+</resources>

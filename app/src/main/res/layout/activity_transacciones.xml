@@ -1,149 +1,238 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="#FFFFFF"
-    android:padding="24dp">
+    android:background="@color/libris_background"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
 
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:layout_marginBottom="24dp">
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="LIBRIS"
-            android:textColor="#7D4948"
-            android:textSize="22sp"
-            android:textStyle="bold" />
+    <!-- ENCABEZADO -->
+    <LinearLayout style="@style/Libris.Header">
 
         <ImageView
             android:id="@+id/btnSalirTransacciones"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:src="@android:drawable/ic_menu_revert"
-            android:contentDescription="Regresar" />
-    </LinearLayout>
+            style="@style/Libris.HeaderIcon"
+            android:contentDescription="Regresar"
+            android:src="@drawable/ic_arrow_back" />
 
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Donar libro"
-        android:textColor="#7D4948"
-        android:textSize="20sp"
-        android:textStyle="bold"
-        android:layout_gravity="center_horizontal"
-        android:layout_marginBottom="20dp" />
-
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Nombre del libro"
-        android:textColor="#7D4948"
-        android:textStyle="bold"
-        android:layout_marginBottom="4dp" />
-
-    <EditText
-        android:id="@+id/etDonarNombre"
-        android:layout_width="match_parent"
-        android:layout_height="42dp"
-        android:hint="Ej. El Principito"
-        android:inputType="textCapSentences"
-        android:background="@android:drawable/edit_text"
-        android:padding="10dp"
-        android:layout_marginBottom="12dp" />
-
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Autor"
-        android:textColor="#7D4948"
-        android:textStyle="bold"
-        android:layout_marginBottom="4dp" />
-
-    <EditText
-        android:id="@+id/etDonarAutor"
-        android:layout_width="match_parent"
-        android:layout_height="42dp"
-        android:hint="Ej. Antoine de Saint-Exupéry"
-        android:inputType="textPersonName"
-        android:background="@android:drawable/edit_text"
-        android:padding="10dp"
-        android:layout_marginBottom="12dp" />
-
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Editorial"
-        android:textColor="#7D4948"
-        android:textStyle="bold"
-        android:layout_marginBottom="4dp" />
-
-    <EditText
-        android:id="@+id/etDonarEditorial"
-        android:layout_width="match_parent"
-        android:layout_height="42dp"
-        android:hint="Ej. Editorial Salamandra"
-        android:inputType="textCapWords"
-        android:background="@android:drawable/edit_text"
-        android:padding="10dp"
-        android:layout_marginBottom="16dp" />
-
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Estado físico del libro"
-        android:textColor="#7D4948"
-        android:textStyle="bold"
-        android:layout_marginBottom="6dp" />
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:layout_marginBottom="24dp">
+        <TextView
+            style="@style/Libris.HeaderTitle"
+            android:text="Donar libro" />
 
         <ImageView
-            android:id="@+id/ivFotoLibro"
-            android:layout_width="70dp"
-            android:layout_height="70dp"
-            android:background="#EBE5E5"
-            android:scaleType="centerCrop"
-            android:src="@android:drawable/ic_menu_camera"
-            android:contentDescription="Foto del estado" />
-
-        <Button
-            android:id="@+id/btnTomarFoto"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_weight="1"
-            android:layout_marginStart="16dp"
-            android:text="Tomar foto"
-            android:textColor="#7D4948"
-            android:backgroundTint="#EBE5E5"
-            android:textStyle="bold" />
+            android:layout_width="30dp"
+            android:layout_height="24dp"
+            android:layout_marginEnd="12dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_libris_logo" />
     </LinearLayout>
 
+    <View style="@style/Libris.Divider" />
 
-    <Button
-        android:id="@+id/btnConfirmarDonacion"
+    <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="52dp"
-        android:text="Registrar donación"
-        android:textColor="#FFFFFF"
-        android:backgroundTint="#7D4948"
-        android:textStyle="bold" />
+        android:layout_height="match_parent"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="20dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="24dp"
+                android:background="@drawable/bg_card_tinted"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="16dp">
+
+                <ImageView
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="@drawable/bg_icon_circle"
+                    android:importantForAccessibility="no"
+                    android:padding="11dp"
+                    android:src="@drawable/ic_heart"
+                    app:tint="@color/libris_primary" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Libris.Text.Title"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Propón un libro" />
+
+                    <TextView
+                        style="@style/Libris.Text.Caption"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="La biblioteca revisará tu propuesta y te avisará en &quot;Mis solicitudes&quot; si la acepta." />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                style="@style/Libris.Text.Section"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:text="Datos del libro" />
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/tilDonarNombre"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Título *"
+                app:startIconDrawable="@drawable/ic_book">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/etDonarNombre"
+                    style="@style/Libris.EditText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:imeOptions="actionNext"
+                    android:inputType="textCapSentences" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/tilDonarAutor"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Autor *"
+                app:startIconDrawable="@drawable/ic_pen">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/etDonarAutor"
+                    style="@style/Libris.EditText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:imeOptions="actionNext"
+                    android:inputType="textPersonName|textCapWords" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/tilDonarIsbn"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="ISBN *"
+                app:helperText="10 o 13 dígitos, se encuentra en la contraportada"
+                app:startIconDrawable="@drawable/ic_badge">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/etDonarIsbn"
+                    style="@style/Libris.EditText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:imeOptions="actionNext"
+                    android:inputType="text" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/tilDonarEditorial"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Editorial (opcional)"
+                app:startIconDrawable="@drawable/ic_business">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/etDonarEditorial"
+                    style="@style/Libris.EditText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:imeOptions="actionNext"
+                    android:inputType="textCapWords" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/tilDonarDescripcion"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Descripción y estado del libro (opcional)"
+                app:counterEnabled="true"
+                app:counterMaxLength="500"
+                app:startIconDrawable="@drawable/ic_comment">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/etDonarDescripcion"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="top"
+                    android:inputType="textMultiLine|textCapSentences"
+                    android:maxLength="500"
+                    android:minLines="3"
+                    android:textColor="@color/libris_text"
+                    android:textSize="15sp" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <TextView
+                style="@style/Libris.Text.Section"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:layout_marginBottom="10dp"
+                android:text="Foto del libro (opcional)" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_photo_slot"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="14dp">
+
+                <com.google.android.material.imageview.ShapeableImageView
+                    android:id="@+id/ivFotoLibro"
+                    android:layout_width="84dp"
+                    android:layout_height="84dp"
+                    android:background="@color/libris_surface"
+                    android:contentDescription="Foto del estado del libro"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/ic_camera_inset"
+                    app:shapeAppearanceOverlay="@style/Libris.Shape.Rounded" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Libris.Text.Caption"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:text="Una foto de la portada ayuda a la biblioteca a evaluar el estado del libro." />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnTomarFoto"
+                        style="@style/Libris.Button.Tonal"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Tomar foto"
+                        app:icon="@drawable/ic_camera" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnConfirmarDonacion"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="28dp"
+                android:text="Enviar solicitud de donación"
+                app:icon="@drawable/ic_heart" />
+
+        </LinearLayout>
+    </ScrollView>
 
 </LinearLayout>

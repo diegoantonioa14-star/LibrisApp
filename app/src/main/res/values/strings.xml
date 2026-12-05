@@ -1,3 +1,4 @@
 <resources>
-    <string name="app_name">Libris proyecto</string>
+    <string name="app_name">Libris</string>
+    <string name="login_ir_registro">¿No tienes cuenta? <b>Regístrate aquí</b></string>
 </resources>

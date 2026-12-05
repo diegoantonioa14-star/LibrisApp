@@ -1,210 +1,191 @@
 package com.example.librisproyecto
 
-import android.content.Context
 import android.os.Bundle
-import android.widget.Button
-import android.widget.ImageView
+import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.firestore
+import androidx.core.widget.doAfterTextChanged
+import androidx.lifecycle.lifecycleScope
+import com.example.librisproyecto.data.Libro
+import com.example.librisproyecto.data.SolicitudesRepository
+import com.example.librisproyecto.data.TipoSolicitud
+import com.example.librisproyecto.data.mensajeDeError
+import com.example.librisproyecto.ui.aplicarEtiqueta
+import com.example.librisproyecto.ui.mostrarCarga
+import com.example.librisproyecto.ui.mostrarMensaje
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.firebase.firestore.ListenerRegistration
+import kotlinx.coroutines.launch
 
+/** Catálogo en tiempo real desde la colección `libros`; desde aquí se solicitan préstamos. */
 class activity_catalogolibros : AppCompatActivity() {
 
-    private val db by lazy { Firebase.firestore }
-    private val auth by lazy { Firebase.auth }
+    private val repo by lazy { SolicitudesRepository(this) }
+    private var escucha: ListenerRegistration? = null
+    private var libros: List<Libro> = emptyList()
+    private var filtro = ""
 
-    private data class LibroItem(
-        val titulo: String,
-        val autor: String,
-        val editorial: String,
-        var disponible: Boolean,
-        val tvTitulo: TextView?,
-        val tvInfo: TextView?,
-        val btnEstado: Button?
-    )
+    private lateinit var contenedor: LinearLayout
+    private lateinit var tvResumen: TextView
+    private lateinit var estadoVacio: View
+    private lateinit var tvEstadoVacio: TextView
+    private lateinit var progreso: View
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_catalogolibros)
 
-        val btnSalir = findViewById<ImageView?>(R.id.btnSalirCatalogo)
-        btnSalir?.setOnClickListener {
-            finish()
+        contenedor = findViewById(R.id.contenedorLibrosCatalogo)
+        tvResumen = findViewById(R.id.tvResumenCatalogo)
+        estadoVacio = findViewById(R.id.estadoVacioCatalogo)
+        tvEstadoVacio = findViewById(R.id.tvEstadoVacioCatalogo)
+        progreso = findViewById(R.id.pbCatalogo)
+
+        findViewById<View>(R.id.btnSalirCatalogo).setOnClickListener { finish() }
+        findViewById<TextView>(R.id.etBuscarLibro).doAfterTextChanged {
+            filtro = it?.toString().orEmpty().trim()
+            mostrarLibros()
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        escucha = runCatching {
+            repo.escucharCatalogo(
+                alCambiar = { lista ->
+                    libros = lista
+                    progreso.visibility = View.GONE
+                    mostrarLibros()
+                },
+                alFallar = { e ->
+                    progreso.visibility = View.GONE
+                    tvResumen.text = "No se pudo cargar"
+                    mostrarVacio(mensajeDeError(e))
+                }
+            )
+        }.onFailure {
+            progreso.visibility = View.GONE
+            mostrarMensaje(mensajeDeError(it), error = true)
+        }.getOrNull()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        escucha?.remove()
+        escucha = null
+    }
+
+    private fun mostrarLibros() {
+        val visibles = if (filtro.isBlank()) libros else libros.filter { libro ->
+            listOf(libro.titulo, libro.autor, libro.isbn, libro.editorial)
+                .any { it.contains(filtro, ignoreCase = true) }
+        }
+        val disponibles = libros.count { it.disponible }
+        tvResumen.text = if (filtro.isBlank()) "${libros.size} libros · $disponibles disponibles"
+        else "${visibles.size} resultados"
+
+        contenedor.removeAllViews()
+        when {
+            libros.isEmpty() -> mostrarVacio("Aún no hay libros en el catálogo.")
+            visibles.isEmpty() -> mostrarVacio("No encontramos libros que coincidan con \"$filtro\".")
+            else -> {
+                estadoVacio.visibility = View.GONE
+                visibles.forEach { contenedor.addView(crearTarjeta(it)) }
+            }
+        }
+    }
+
+    private fun mostrarVacio(mensaje: String) {
+        tvEstadoVacio.text = mensaje
+        estadoVacio.visibility = View.VISIBLE
+    }
+
+    private fun crearTarjeta(libro: Libro): View {
+        val tarjeta = layoutInflater.inflate(R.layout.item_libro, contenedor, false)
+        tarjeta.findViewById<TextView>(R.id.tvTituloLibro).text = libro.titulo
+        tarjeta.findViewById<TextView>(R.id.tvInfoLibro).text =
+            listOf(libro.autor, libro.editorial).filter { it.isNotBlank() }.joinToString(" · ")
+        aplicarDisponibilidad(tarjeta.findViewById(R.id.tvEstadoLibro), libro.disponible)
+        tarjeta.setOnClickListener { mostrarDetalle(libro) }
+        return tarjeta
+    }
+
+    private fun aplicarDisponibilidad(etiqueta: TextView, disponible: Boolean) {
+        etiqueta.text = if (disponible) "Disponible" else "Prestado"
+        if (disponible) etiqueta.aplicarEtiqueta(R.color.libris_success_container, R.color.libris_success)
+        else etiqueta.aplicarEtiqueta(R.color.libris_warning_container, R.color.libris_warning)
+    }
+
+    private fun mostrarDetalle(libro: Libro) {
+        val hoja = BottomSheetDialog(this)
+        val vista = layoutInflater.inflate(R.layout.sheet_libro, null)
+        hoja.setContentView(vista)
+
+        vista.findViewById<TextView>(R.id.tvTituloDetalle).text = libro.titulo
+        vista.findViewById<TextView>(R.id.tvAutorDetalle).text = libro.autor
+        aplicarDisponibilidad(vista.findViewById(R.id.tvEstadoDetalle), libro.disponible)
+        vista.findViewById<TextView>(R.id.tvDatosDetalle).text = buildString {
+            append("Editorial: ").append(libro.editorial.ifBlank { "No especificada" })
+            append("\nISBN: ").append(libro.isbn.ifBlank { "No registrado" })
+        }
+        vista.findViewById<TextView>(R.id.tvDescripcionDetalle).apply {
+            text = libro.descripcion
+            visibility = if (libro.descripcion.isBlank()) View.GONE else View.VISIBLE
+        }
+        val aviso = vista.findViewById<TextView>(R.id.tvAvisoDetalle)
+        val boton = vista.findViewById<MaterialButton>(R.id.btnSolicitarPrestamo)
+
+        if (!libro.disponible) {
+            boton.isEnabled = false
+            boton.text = "No disponible por ahora"
+            aviso.text = "Este libro está prestado. Vuelve a consultarlo más tarde."
+        } else {
+            // Comprueba si ya existe una solicitud pendiente para no permitir duplicados
+            boton.mostrarCarga(true, "Comprobando…")
+            lifecycleScope.launch {
+                val pendiente = runCatching { repo.tieneSolicitudPendiente(TipoSolicitud.PRESTAMO, libro.id) }
+                    .getOrDefault(false)
+                boton.mostrarCarga(false)
+                if (pendiente) {
+                    boton.isEnabled = false
+                    boton.text = "Solicitud pendiente"
+                    aviso.text = "Ya solicitaste este libro. Consulta su estado en \"Mis solicitudes\"."
+                }
+            }
         }
 
-        val libro1 = LibroItem(
-            titulo = "Harry Potter",
-            autor = "J. K. Rowling",
-            editorial = "Nostrafort",
-            disponible = true,
-            tvTitulo = findViewById(R.id.tvTituloLibro1),
-            tvInfo = null,
-            btnEstado = findViewById(R.id.btnEstadoLibro1)
-        )
-
-        val libro2 = LibroItem(
-            titulo = "Harry Potter",
-            autor = "J. K. Rowling",
-            editorial = "Nostrafort",
-            disponible = true,
-            tvTitulo = findViewById(R.id.tvTituloLibro2),
-            tvInfo = findViewById(R.id.tvInfoLibro2),
-            btnEstado = findViewById(R.id.btnEstadoLibro2)
-        )
-
-        sincronizarConFirestore(libro1)
-        sincronizarConFirestore(libro2)
-
-        configurarInteraccion(findViewById(R.id.itemLibro1), libro1)
-        configurarInteraccion(findViewById(R.id.itemLibro2), libro2)
-    }
-
-    private fun sincronizarConFirestore(libro: LibroItem) {
-        db.collection("libros")
-            .whereEqualTo("titulo", libro.titulo)
-            .limit(1)
-            .get()
-            .addOnSuccessListener { snapshot ->
-                val doc = snapshot.documents.firstOrNull()
-                if (doc != null) {
-                    val autorDoc = doc.getString("autor")
-                    val editorialDoc = doc.getString("editorial")
-                    val disponibleDoc = doc.getBoolean("disponible")
-                        ?: (doc.getString("estado")?.equals("Prestado", ignoreCase = true) != true)
-
-                    libro.disponible = disponibleDoc
-                    refrescarTarjeta(libro, autorDoc, editorialDoc)
-                } else {
-                    refrescarTarjeta(libro, null, null)
-                }
-            }
-            .addOnFailureListener {
-                refrescarTarjeta(libro, null, null)
-            }
-    }
-
-    private fun refrescarTarjeta(libro: LibroItem, autorDoc: String?, editorialDoc: String?) {
-        val estadoTexto = if (libro.disponible) "Disponible" else "Prestado"
-        libro.btnEstado?.text = estadoTexto
-
-        val autorFinal = if (!autorDoc.isNullOrBlank()) autorDoc else libro.autor
-        val editorialFinal = if (!editorialDoc.isNullOrBlank()) editorialDoc else libro.editorial
-
-        libro.tvInfo?.text = "Autor:\n$autorFinal\nEditorial: $editorialFinal"
-    }
-
-    private fun configurarInteraccion(tarjeta: LinearLayout?, libro: LibroItem) {
-        val abrirOpciones = {
-            val opciones = arrayOf("Pedir prestado", "Ver información")
-            AlertDialog.Builder(this)
-                .setTitle(libro.titulo)
-                .setItems(opciones) { _, which ->
-                    when (which) {
-                        0 -> solicitarPrestamo(libro)
-                        1 -> mostrarInformacionLibro(libro)
-                    }
-                }
+        boton.setOnClickListener {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Confirmar solicitud")
+                .setMessage("¿Quieres solicitar el préstamo de \"${libro.titulo}\"? La biblioteca revisará tu solicitud.")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Solicitar") { _, _ -> enviarSolicitud(libro, boton, aviso, hoja) }
                 .show()
         }
-
-        tarjeta?.setOnClickListener { abrirOpciones() }
-        libro.btnEstado?.setOnClickListener { abrirOpciones() }
+        hoja.show()
     }
 
-    private fun mostrarInformacionLibro(libro: LibroItem) {
-        val disponibilidad = if (libro.disponible) "Disponible" else "Prestado"
-        val mensaje = """
-            Título: ${libro.titulo}
-            Autor: ${libro.autor}
-            Editorial: ${libro.editorial}
-            Estado: $disponibilidad
-        """.trimIndent()
-
-        AlertDialog.Builder(this)
-            .setTitle("Información del libro")
-            .setMessage(mensaje)
-            .setPositiveButton("Cerrar", null)
-            .show()
-    }
-
-    private fun solicitarPrestamo(libro: LibroItem) {
-        if (!libro.disponible) {
-            Toast.makeText(this, "Este libro ya está prestado", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        val prefs = getSharedPreferences("LibrisSession", Context.MODE_PRIVATE)
-        val uid = prefs.getString("uid", null) ?: auth.currentUser?.uid
-        val nombreCompleto = prefs.getString("nombreCompleto", "") ?: ""
-        val matricula = prefs.getString("matricula", "") ?: ""
-        val carrera = prefs.getString("carrera", "") ?: ""
-        val universidad = prefs.getString("universidad", "") ?: ""
-        val correo = prefs.getString("correo", "") ?: ""
-
-        if (uid.isNullOrBlank() && matricula.isBlank() && correo.isBlank()) {
-            Toast.makeText(this, "Inicia sesión primero para pedir un libro prestado", Toast.LENGTH_LONG).show()
-            return
-        }
-
-        val movimiento = hashMapOf(
-            "tipo" to "Préstamo",
-            "estado" to "Activo",
-            "tituloLibro" to libro.titulo,
-            "autor" to libro.autor,
-            "editorial" to libro.editorial,
-            "uid" to (uid ?: ""),
-            "nombreCompleto" to nombreCompleto,
-            "matricula" to matricula,
-            "carrera" to carrera,
-            "universidad" to universidad,
-            "correo" to correo,
-            "fechaRegistro" to FieldValue.serverTimestamp()
-        )
-
-        db.collection("movimientos")
-            .add(movimiento)
-            .addOnSuccessListener {
-                libro.disponible = false
-                refrescarTarjeta(libro, null, null)
-
-                db.collection("libros")
-                    .whereEqualTo("titulo", libro.titulo)
-                    .limit(1)
-                    .get()
-                    .addOnSuccessListener { snapshot ->
-                        val doc = snapshot.documents.firstOrNull()
-                        if (doc != null) {
-                            doc.reference.update(
-                                mapOf(
-                                    "estado" to "Prestado",
-                                    "disponible" to false,
-                                    "actualizadoEn" to FieldValue.serverTimestamp()
-                                )
-                            )
-                        } else {
-                            db.collection("libros").add(
-                                hashMapOf(
-                                    "titulo" to libro.titulo,
-                                    "autor" to libro.autor,
-                                    "editorial" to libro.editorial,
-                                    "estado" to "Prestado",
-                                    "disponible" to false,
-                                    "creadoEn" to FieldValue.serverTimestamp()
-                                )
-                            )
-                        }
-                    }
-
-                Toast.makeText(this, "Préstamo registrado: ${libro.titulo}", Toast.LENGTH_LONG).show()
+    private fun enviarSolicitud(libro: Libro, boton: MaterialButton, aviso: TextView, hoja: BottomSheetDialog) {
+        boton.mostrarCarga(true, "Enviando solicitud…")
+        hoja.setCancelable(false)
+        lifecycleScope.launch {
+            try {
+                repo.solicitarPrestamo(libro)
+                hoja.dismiss()
+                MaterialAlertDialogBuilder(this@activity_catalogolibros)
+                    .setIcon(R.drawable.ic_check)
+                    .setTitle("Solicitud enviada")
+                    .setMessage("Tu solicitud de préstamo de \"${libro.titulo}\" quedó pendiente de aprobación.")
+                    .setPositiveButton("Entendido", null)
+                    .show()
+            } catch (e: Exception) {
+                hoja.setCancelable(true)
+                boton.mostrarCarga(false)
+                aviso.text = mensajeDeError(e)
             }
-            .addOnFailureListener { e ->
-                Toast.makeText(this, "Error al pedir prestado: ${e.message}", Toast.LENGTH_LONG).show()
-            }
+        }
     }
 }

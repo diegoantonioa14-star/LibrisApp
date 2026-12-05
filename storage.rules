@@ -1,0 +1,37 @@
+rules_version = '2';
+
+// Reglas de Firebase Storage para Libris.
+// Publicar en Firebase Console > Storage > Reglas (o con `firebase deploy --only storage`).
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function esAdmin() {
+      return request.auth != null && (
+        request.auth.token.get('admin', false) == true ||
+        firestore.exists(/databases/(default)/documents/administradores/$(request.auth.uid))
+      );
+    }
+
+    function imagenValida() {
+      return request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    // Foto de perfil: cualquiera con sesión puede verla; solo el dueño puede cambiarla.
+    match /usuarios/{uid}/perfil.jpg {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == uid && imagenValida();
+    }
+
+    // Fotos de libros donados: las ven el donante y los administradores.
+    match /donaciones/{uid}/{archivo} {
+      allow read: if request.auth != null && (request.auth.uid == uid || esAdmin());
+      allow create: if request.auth != null && request.auth.uid == uid && imagenValida();
+      allow update, delete: if esAdmin();
+    }
+
+    match /{todo=**} {
+      allow read, write: if false;
+    }
+  }
+}
