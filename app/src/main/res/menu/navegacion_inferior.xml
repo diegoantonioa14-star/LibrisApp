@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Secciones principales. "Administración" solo se muestra a administradores. -->
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_inicio"
+        android:icon="@drawable/ic_home"
+        android:title="Inicio" />
+    <item
+        android:id="@+id/nav_catalogo"
+        android:icon="@drawable/ic_book"
+        android:title="Catálogo" />
+    <item
+        android:id="@+id/nav_solicitudes"
+        android:icon="@drawable/ic_history"
+        android:title="Solicitudes" />
+    <item
+        android:id="@+id/nav_cuenta"
+        android:icon="@drawable/ic_person"
+        android:title="Mi cuenta" />
+    <item
+        android:id="@+id/nav_admin"
+        android:icon="@drawable/ic_admin"
+        android:title="Admin"
+        android:visible="false" />
+</menu>

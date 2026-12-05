@@ -174,55 +174,45 @@
                     android:textSize="15sp" />
             </com.google.android.material.textfield.TextInputLayout>
 
-            <TextView
-                style="@style/Libris.Text.Section"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:layout_marginBottom="10dp"
-                android:text="Foto del libro (opcional)" />
-
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_photo_slot"
+                android:layout_marginTop="6dp"
+                android:layout_marginBottom="4dp"
                 android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:padding="14dp">
+                android:orientation="horizontal">
 
-                <com.google.android.material.imageview.ShapeableImageView
-                    android:id="@+id/ivFotoLibro"
-                    android:layout_width="84dp"
-                    android:layout_height="84dp"
-                    android:background="@color/libris_surface"
-                    android:contentDescription="Foto del estado del libro"
-                    android:scaleType="centerCrop"
-                    android:src="@drawable/ic_camera_inset"
-                    app:shapeAppearanceOverlay="@style/Libris.Shape.Rounded" />
-
-                <LinearLayout
+                <TextView
+                    style="@style/Libris.Text.Section"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="14dp"
                     android:layout_weight="1"
-                    android:orientation="vertical">
+                    android:text="Fotografías (opcional)" />
 
-                    <TextView
-                        style="@style/Libris.Text.Caption"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="8dp"
-                        android:text="Una foto de la portada ayuda a la biblioteca a evaluar el estado del libro." />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnTomarFoto"
-                        style="@style/Libris.Button.Tonal"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Tomar foto"
-                        app:icon="@drawable/ic_camera" />
-                </LinearLayout>
+                <TextView
+                    android:id="@+id/tvContadorFotos"
+                    style="@style/Libris.Etiqueta"
+                    android:text="0 de 3" />
             </LinearLayout>
+
+            <TextView
+                style="@style/Libris.Text.Caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:text="Puedes enviar la donación solo con los datos del libro. Si quieres, agrega fotos para que la biblioteca lo identifique mejor." />
+
+            <include
+                android:id="@+id/slotPortada"
+                layout="@layout/item_foto_donacion" />
+
+            <include
+                android:id="@+id/slotContraportada"
+                layout="@layout/item_foto_donacion" />
+
+            <include
+                android:id="@+id/slotIsbn"
+                layout="@layout/item_foto_donacion" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnConfirmarDonacion"

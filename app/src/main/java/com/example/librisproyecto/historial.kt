@@ -2,22 +2,30 @@ package com.example.librisproyecto
 
 import android.os.Bundle
 import android.view.View
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
 import com.example.librisproyecto.data.EstadoSolicitud
 import com.example.librisproyecto.data.Solicitud
 import com.example.librisproyecto.data.SolicitudesRepository
 import com.example.librisproyecto.data.TipoSolicitud
 import com.example.librisproyecto.data.mensajeDeError
-import com.example.librisproyecto.ui.aplicarEstilo
-import com.example.librisproyecto.ui.formatoFecha
+import com.example.librisproyecto.ui.Seccion
+import com.example.librisproyecto.ui.configurarNavegacion
+import com.example.librisproyecto.ui.mostrarCarga
 import com.example.librisproyecto.ui.mostrarMensaje
+import com.example.librisproyecto.ui.vincularTarjetaSolicitud
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.ChipGroup
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.firebase.firestore.ListenerRegistration
+import kotlinx.coroutines.launch
 
-/** Historial de solicitudes del alumno; se actualiza en tiempo real cuando la biblioteca las resuelve. */
+/**
+ * Historial de solicitudes del alumno; se actualiza en tiempo real cuando la biblioteca las
+ * resuelve. Las solicitudes pendientes se pueden cancelar.
+ */
 class historial : AppCompatActivity() {
 
     private val repo by lazy { SolicitudesRepository(this) }
@@ -25,6 +33,7 @@ class historial : AppCompatActivity() {
     private var solicitudes: List<Solicitud> = emptyList()
     private var filtro: EstadoSolicitud? = null
     private var cargado = false
+    private val cancelando = mutableSetOf<String>()
 
     private lateinit var contenedor: LinearLayout
     private lateinit var estadoVacio: View
@@ -39,13 +48,14 @@ class historial : AppCompatActivity() {
         estadoVacio = findViewById(R.id.estadoVacioHistorial)
         tvEstadoVacio = findViewById(R.id.tvEstadoVacioHistorial)
         progreso = findViewById(R.id.pbHistorial)
+        configurarNavegacion(Seccion.SOLICITUDES)
 
-        findViewById<View>(R.id.btnSalirHistorial).setOnClickListener { finish() }
         findViewById<ChipGroup>(R.id.grupoFiltros).setOnCheckedStateChangeListener { _, ids ->
             filtro = when (ids.firstOrNull()) {
                 R.id.chipPendientes -> EstadoSolicitud.PENDIENTE
                 R.id.chipAprobadas -> EstadoSolicitud.APROBADA
                 R.id.chipRechazadas -> EstadoSolicitud.RECHAZADA
+                R.id.chipCanceladas -> EstadoSolicitud.CANCELADA
                 R.id.chipCompletadas -> EstadoSolicitud.COMPLETADA
                 else -> null
             }
@@ -99,36 +109,45 @@ class historial : AppCompatActivity() {
 
     private fun crearTarjeta(solicitud: Solicitud): View {
         val vista = layoutInflater.inflate(R.layout.item_solicitud, contenedor, false)
+        vincularTarjetaSolicitud(vista, solicitud, mostrarSolicitante = false)
 
-        vista.findViewById<ImageView>(R.id.ivTipoSolicitud).setImageResource(
-            when (solicitud.tipo) {
-                TipoSolicitud.PRESTAMO -> R.drawable.ic_book
-                TipoSolicitud.DEVOLUCION -> R.drawable.ic_undo
-                TipoSolicitud.DONACION -> R.drawable.ic_heart
-            }
-        )
-        vista.findViewById<TextView>(R.id.tvTipoSolicitud).text = "Solicitud de ${solicitud.tipo.etiqueta.lowercase()}"
-        vista.findViewById<TextView>(R.id.tvEstadoSolicitud).apply {
-            text = solicitud.estado.etiqueta
-            aplicarEstilo(solicitud.estado)
-        }
-        vista.findViewById<TextView>(R.id.tvLibroSolicitud).text = solicitud.tituloLibro
-        vista.findViewById<TextView>(R.id.tvDetalleSolicitud).text = listOf(
-            solicitud.autorLibro,
-            solicitud.isbnLibro.takeIf { it.isNotBlank() }?.let { "ISBN $it" }.orEmpty()
-        ).filter { it.isNotBlank() }.joinToString(" · ")
-
-        vista.findViewById<TextView>(R.id.tvFechaSolicitud).text = buildString {
-            append("Enviada el ").append(formatoFecha(solicitud.fechaCreacion))
-            if (solicitud.estado.resuelta && solicitud.fechaActualizacion != null) {
-                append("\nActualizada el ").append(formatoFecha(solicitud.fechaActualizacion))
-            }
-        }
-
-        if (solicitud.comentarioAdministrador.isNotBlank()) {
-            vista.findViewById<View>(R.id.bloqueComentario).visibility = View.VISIBLE
-            vista.findViewById<TextView>(R.id.tvComentarioSolicitud).text = solicitud.comentarioAdministrador
-        }
+        val boton = vista.findViewById<MaterialButton>(R.id.btnCancelarSolicitud)
+        boton.visibility = if (solicitud.estado.cancelable) View.VISIBLE else View.GONE
+        if (solicitud.id in cancelando) boton.mostrarCarga(true, "Cancelando…")
+        boton.setOnClickListener { confirmarCancelacion(solicitud, boton) }
         return vista
+    }
+
+    private fun confirmarCancelacion(solicitud: Solicitud, boton: MaterialButton) {
+        val detalle = when (solicitud.tipo) {
+            TipoSolicitud.PRESTAMO -> "Ya no pedirás el préstamo de \"${solicitud.tituloLibro}\"."
+            TipoSolicitud.DEVOLUCION ->
+                "La biblioteca no registrará la devolución de \"${solicitud.tituloLibro}\" y el préstamo seguirá activo."
+            TipoSolicitud.DONACION ->
+                "Se retirará tu propuesta de donar \"${solicitud.tituloLibro}\" y se borrarán sus fotografías."
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("¿Cancelar solicitud?")
+            .setMessage("$detalle Esta acción no se puede deshacer.")
+            .setNegativeButton("Volver", null)
+            .setPositiveButton("Cancelar solicitud") { _, _ -> cancelar(solicitud, boton) }
+            .show()
+    }
+
+    private fun cancelar(solicitud: Solicitud, boton: MaterialButton) {
+        if (!cancelando.add(solicitud.id)) return
+        boton.mostrarCarga(true, "Cancelando…")
+        lifecycleScope.launch {
+            try {
+                repo.cancelar(solicitud)
+                mostrarMensaje("Solicitud cancelada")
+                // El listener en tiempo real actualiza la tarjeta con el nuevo estado
+            } catch (e: Exception) {
+                boton.mostrarCarga(false)
+                mostrarMensaje(mensajeDeError(e), error = true)
+            } finally {
+                cancelando.remove(solicitud.id)
+            }
+        }
     }
 }

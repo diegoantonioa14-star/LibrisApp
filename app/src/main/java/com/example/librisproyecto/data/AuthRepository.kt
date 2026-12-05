@@ -17,7 +17,8 @@ import com.google.firebase.firestore.firestore
  */
 class AuthRepository(context: Context) {
 
-    private val auth = Firebase.auth
+    // Los correos de Firebase (restablecer contraseña, cambio de correo) se envían en español
+    private val auth = Firebase.auth.apply { setLanguageCode(IDIOMA_CORREOS) }
     private val db = Firebase.firestore
     val sesion = SesionManager(context)
 
@@ -175,5 +176,6 @@ class AuthRepository(context: Context) {
     companion object {
         const val COL_USUARIOS = "usuarios"
         const val COL_MATRICULAS = "matriculas"
+        const val IDIOMA_CORREOS = "es"
     }
 }

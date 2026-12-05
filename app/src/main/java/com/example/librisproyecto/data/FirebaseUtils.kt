@@ -53,7 +53,9 @@ fun mensajeDeError(error: Throwable): String = when (error) {
         StorageException.ERROR_RETRY_LIMIT_EXCEEDED -> "La subida tardó demasiado. Revisa tu conexión."
         StorageException.ERROR_BUCKET_NOT_FOUND, StorageException.ERROR_PROJECT_NOT_FOUND ->
             "Firebase Storage no está configurado en el proyecto."
-        else -> "No se pudo procesar la imagen. Inténtalo de nuevo."
+        StorageException.ERROR_OBJECT_NOT_FOUND -> "No se encontró la imagen en Firebase Storage."
+        StorageException.ERROR_CANCELED -> "Se canceló la transferencia de la imagen."
+        else -> "No se pudo transferir la imagen (código ${error.errorCode}). Revisa tu conexión e inténtalo de nuevo."
     }
     else -> error.message?.takeIf { it.isNotBlank() } ?: "Ocurrió un error inesperado."
 }

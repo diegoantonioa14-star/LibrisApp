@@ -37,7 +37,7 @@ class registrodenuevacuenta : AppCompatActivity() {
         )
         val btnRegistrarse = findViewById<MaterialButton>(R.id.btnRegistrarse)
 
-        findViewById<View?>(R.id.btnVolverRegistro)?.setOnClickListener { finish() }
+        findViewById<View>(R.id.tvIrLogin).setOnClickListener { finish() }
         campos.values.forEach { et -> et.setOnFocusChangeListener { _, _ -> layoutDe(et)?.error = null } }
 
         btnRegistrarse.setOnClickListener {

@@ -1,52 +1,57 @@
 package com.example.librisproyecto
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Bundle
-import android.provider.MediaStore
 import android.view.View
 import android.widget.EditText
-import androidx.activity.result.contract.ActivityResultContracts
+import android.widget.ImageView
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import com.example.librisproyecto.data.AlmacenamientoNoDisponibleException
 import com.example.librisproyecto.data.DatosDonacion
+import com.example.librisproyecto.data.FotoDonacion
+import com.example.librisproyecto.data.ImagenPreparada
+import com.example.librisproyecto.data.ImagenUtils
 import com.example.librisproyecto.data.SolicitudesRepository
 import com.example.librisproyecto.data.Validaciones
 import com.example.librisproyecto.data.mensajeDeError
+import com.example.librisproyecto.ui.SelectorImagen
+import com.example.librisproyecto.ui.aplicarEtiqueta
 import com.example.librisproyecto.ui.mostrarCarga
 import com.example.librisproyecto.ui.mostrarMensaje
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.imageview.ShapeableImageView
 import com.google.android.material.textfield.TextInputLayout
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
-/** Formulario de solicitud de donación: no agrega el libro al catálogo, solo crea una solicitud pendiente. */
+/**
+ * Formulario de solicitud de donación. Solo los datos del libro son obligatorios; las fotografías
+ * (portada, contraportada e ISBN) son opcionales y se toman con la cámara o se eligen de la galería.
+ * No agrega el libro al catálogo: solo crea una solicitud pendiente que revisa un administrador.
+ */
 class transacciones : AppCompatActivity() {
 
     private val repo by lazy { SolicitudesRepository(this) }
 
-    private lateinit var ivFotoLibro: ShapeableImageView
-    private var fotoBitmap: Bitmap? = null
+    private val fotos = mutableMapOf<FotoDonacion, ImagenPreparada>()
+    private var fotoEnEdicion: FotoDonacion? = null
+    private var enviando = false
+    private lateinit var ranuras: Map<FotoDonacion, View>
 
-    private val tomarFotoLauncher =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { resultado ->
-            if (resultado.resultCode == RESULT_OK) {
-                @Suppress("DEPRECATION")
-                val foto = resultado.data?.extras?.get("data") as? Bitmap
-                if (foto != null) {
-                    fotoBitmap = foto
-                    ivFotoLibro.setImageBitmap(foto)
-                }
-            }
-        }
+    private val selector = SelectorImagen(this) { uri -> fotoEnEdicion?.let { procesarFoto(it, uri) } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_transacciones)
+        selector.restaurarEstado(savedInstanceState)
+        fotoEnEdicion = savedInstanceState?.getString(CLAVE_EN_EDICION)
+            ?.let { clave -> FotoDonacion.entries.firstOrNull { it.clave == clave } }
 
-        ivFotoLibro = findViewById(R.id.ivFotoLibro)
         val tilTitulo = findViewById<TextInputLayout>(R.id.tilDonarNombre)
         val tilAutor = findViewById<TextInputLayout>(R.id.tilDonarAutor)
         val tilIsbn = findViewById<TextInputLayout>(R.id.tilDonarIsbn)
@@ -55,17 +60,26 @@ class transacciones : AppCompatActivity() {
         val campos = listOf(tilTitulo, tilAutor, tilIsbn, tilEditorial, tilDescripcion)
         val btnDonar = findViewById<MaterialButton>(R.id.btnConfirmarDonacion)
 
+        ranuras = mapOf(
+            FotoDonacion.PORTADA to findViewById(R.id.slotPortada),
+            FotoDonacion.CONTRAPORTADA to findViewById(R.id.slotContraportada),
+            FotoDonacion.ISBN to findViewById(R.id.slotIsbn)
+        )
+        ranuras.forEach { (foto, vista) ->
+            val numero = FotoDonacion.entries.indexOf(foto) + 1
+            vista.findViewById<TextView>(R.id.tvEtiquetaFoto).text = "$numero. ${foto.etiqueta}"
+            vista.findViewById<TextView>(R.id.tvDescripcionFoto).text = foto.descripcion
+            vista.setOnClickListener { elegirFoto(foto) }
+            vista.findViewById<View>(R.id.btnFoto).setOnClickListener { elegirFoto(foto) }
+        }
+        restaurarFotos(savedInstanceState)
+        actualizarRanuras()
+
         campos.forEach { til -> til.editText?.setOnFocusChangeListener { _, _ -> til.error = null } }
         findViewById<View>(R.id.btnSalirTransacciones).setOnClickListener { finish() }
-        findViewById<View>(R.id.btnTomarFoto).setOnClickListener {
-            try {
-                tomarFotoLauncher.launch(Intent(MediaStore.ACTION_IMAGE_CAPTURE))
-            } catch (e: ActivityNotFoundException) {
-                mostrarMensaje("No se encontró una aplicación de cámara en el dispositivo.", error = true)
-            }
-        }
 
         btnDonar.setOnClickListener {
+            if (enviando) return@setOnClickListener
             val texto = { til: TextInputLayout -> til.editText?.text?.toString()?.trim().orEmpty() }
             campos.forEach { it.error = null }
             if (texto(tilTitulo).isEmpty()) tilTitulo.error = "Escribe el título"
@@ -75,7 +89,6 @@ class transacciones : AppCompatActivity() {
             campos.firstOrNull { it.error != null }?.let {
                 it.editText?.requestFocus(); return@setOnClickListener
             }
-
             val datos = DatosDonacion(
                 titulo = texto(tilTitulo),
                 autor = texto(tilAutor),
@@ -85,32 +98,161 @@ class transacciones : AppCompatActivity() {
             )
             MaterialAlertDialogBuilder(this)
                 .setTitle("Confirmar donación")
-                .setMessage("Se enviará la propuesta de donación de \"${datos.titulo}\" para que la biblioteca la revise.")
+                .setMessage(
+                    "Se enviará la propuesta de donación de \"${datos.titulo}\" " +
+                        descripcionFotos() + " para que la biblioteca la revise."
+                )
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Enviar") { _, _ -> enviar(datos, btnDonar, campos) }
                 .show()
         }
     }
 
-    private fun enviar(datos: DatosDonacion, boton: MaterialButton, campos: List<TextInputLayout>) {
-        boton.mostrarCarga(true, if (fotoBitmap != null) "Subiendo foto…" else "Enviando…")
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        selector.guardarEstado(outState)
+        fotoEnEdicion?.let { outState.putString(CLAVE_EN_EDICION, it.clave) }
+        // Las fotos ya comprimidas se guardan en caché para sobrevivir a la recreación de la pantalla
+        fotos.forEach { (foto, imagen) -> archivoTemporal(foto).writeBytes(imagen.jpeg) }
+        outState.putStringArrayList(CLAVE_FOTOS, ArrayList(fotos.keys.map { it.clave }))
+    }
+
+    private fun restaurarFotos(estado: Bundle?) {
+        val claves = estado?.getStringArrayList(CLAVE_FOTOS) ?: return
+        FotoDonacion.entries.filter { it.clave in claves }.forEach { foto ->
+            val archivo = archivoTemporal(foto)
+            if (archivo.exists()) {
+                val bytes = archivo.readBytes()
+                val bitmap = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                if (bitmap != null) fotos[foto] = ImagenPreparada(bitmap, bytes)
+            }
+        }
+    }
+
+    private fun archivoTemporal(foto: FotoDonacion) =
+        File(File(cacheDir, "donacion").apply { mkdirs() }, foto.archivo)
+
+    private fun elegirFoto(foto: FotoDonacion) {
+        if (enviando) return
+        fotoEnEdicion = foto
+        selector.mostrarOpciones(
+            titulo = "Foto: ${foto.etiqueta.lowercase()}",
+            alEliminar = if (fotos.containsKey(foto)) ({ quitarFoto(foto) }) else null
+        )
+    }
+
+    private fun procesarFoto(foto: FotoDonacion, uri: Uri) {
+        val boton = ranuras.getValue(foto).findViewById<MaterialButton>(R.id.btnFoto)
+        boton.mostrarCarga(true, "Leyendo…")
         lifecycleScope.launch {
             try {
-                repo.solicitarDonacion(datos, fotoBitmap)
+                val imagen = withContext(Dispatchers.Default) {
+                    ImagenUtils.preparar(this@transacciones, uri, LADO_MAXIMO_FOTO)
+                }
+                fotos[foto] = imagen
+                boton.mostrarCarga(false)
+                actualizarRanuras()
+            } catch (e: Exception) {
+                boton.mostrarCarga(false)
+                mostrarMensaje(mensajeDeError(e), error = true)
+            }
+        }
+    }
+
+    private fun quitarFoto(foto: FotoDonacion) {
+        fotos.remove(foto)
+        archivoTemporal(foto).delete()
+        actualizarRanuras()
+    }
+
+    private fun actualizarRanuras() {
+        ranuras.forEach { (foto, vista) ->
+            val imagen = fotos[foto]
+            val iv = vista.findViewById<ShapeableImageView>(R.id.ivFoto)
+            val estado = vista.findViewById<TextView>(R.id.tvEstadoFoto)
+            val boton = vista.findViewById<MaterialButton>(R.id.btnFoto)
+            vista.findViewById<ImageView>(R.id.ivCheckFoto).visibility =
+                if (imagen != null) View.VISIBLE else View.GONE
+            if (imagen != null) {
+                iv.setImageBitmap(imagen.bitmap)
+                iv.contentDescription = "Fotografía de ${foto.etiqueta.lowercase()} agregada"
+                estado.text = "Agregada"
+                estado.aplicarEtiqueta(R.color.libris_success_container, R.color.libris_success)
+                boton.text = "Cambiar"
+            } else {
+                iv.setImageResource(R.drawable.ic_camera_inset)
+                iv.contentDescription = "Sin fotografía de ${foto.etiqueta.lowercase()}"
+                estado.text = "Opcional"
+                estado.aplicarEtiqueta(R.color.libris_surface_variant, R.color.libris_text_secondary)
+                boton.text = "Agregar"
+            }
+        }
+        val contador = findViewById<TextView>(R.id.tvContadorFotos)
+        contador.text = "${fotos.size} de ${FotoDonacion.entries.size}"
+        if (fotos.isNotEmpty()) {
+            contador.aplicarEtiqueta(R.color.libris_success_container, R.color.libris_success)
+        } else {
+            contador.aplicarEtiqueta(R.color.libris_primary_container, R.color.libris_on_primary_container)
+        }
+    }
+
+    private fun descripcionFotos(): String = when (fotos.size) {
+        0 -> "sin fotografías"
+        1 -> "con 1 fotografía"
+        else -> "con ${fotos.size} fotografías"
+    }
+
+    private fun enviar(
+        datos: DatosDonacion,
+        boton: MaterialButton,
+        campos: List<TextInputLayout>,
+        conFotos: Boolean = true
+    ) {
+        enviando = true
+        val adjuntas = if (conFotos) fotos.mapValues { it.value.jpeg } else emptyMap()
+        boton.mostrarCarga(true, if (adjuntas.isEmpty()) "Enviando…" else "Subiendo fotografías…")
+        lifecycleScope.launch {
+            try {
+                repo.solicitarDonacion(datos, adjuntas) { subidas, total ->
+                    boton.text = if (subidas < total) "Subiendo fotografías ($subidas de $total)…" else "Enviando…"
+                }
                 campos.forEach { (it.editText as? EditText)?.text?.clear() }
-                fotoBitmap = null
-                ivFotoLibro.setImageResource(R.drawable.ic_camera_inset)
+                FotoDonacion.entries.forEach { archivoTemporal(it).delete() }
+                fotos.clear()
+                actualizarRanuras()
                 MaterialAlertDialogBuilder(this@transacciones)
                     .setIcon(R.drawable.ic_check)
                     .setTitle("¡Gracias por tu donación!")
-                    .setMessage("Tu solicitud quedó pendiente. Puedes seguir su estado en \"Mis solicitudes\".")
+                    .setMessage("Tu solicitud quedó pendiente. Puedes seguir su estado en \"Solicitudes\".")
                     .setPositiveButton("Entendido", null)
                     .show()
+            } catch (e: AlmacenamientoNoDisponibleException) {
+                ofrecerEnvioSinFotos(datos, boton, campos)
             } catch (e: Exception) {
                 mostrarMensaje(mensajeDeError(e), error = true)
             } finally {
+                enviando = false
                 boton.mostrarCarga(false)
             }
         }
+    }
+
+
+    /** Storage no está activado: la donación puede enviarse igual, solo con los datos del libro. */
+    private fun ofrecerEnvioSinFotos(datos: DatosDonacion, boton: MaterialButton, campos: List<TextInputLayout>) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("No se pudieron subir las fotografías")
+            .setMessage(
+                "El almacenamiento de imágenes de la biblioteca no está disponible. " +
+                    "Puedes enviar la donación solo con los datos del libro; las fotos no se enviarán."
+            )
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Enviar sin fotos") { _, _ -> enviar(datos, boton, campos, conFotos = false) }
+            .show()
+    }
+    private companion object {
+        const val LADO_MAXIMO_FOTO = 1600
+        const val CLAVE_EN_EDICION = "foto_en_edicion"
+        const val CLAVE_FOTOS = "fotos_agregadas"
     }
 }

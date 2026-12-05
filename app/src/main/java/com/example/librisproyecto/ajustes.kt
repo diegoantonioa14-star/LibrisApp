@@ -6,24 +6,30 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.TextView
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.example.librisproyecto.data.AuthRepository
+import com.example.librisproyecto.data.ImagenPreparada
+import com.example.librisproyecto.data.ImagenUtils
 import com.example.librisproyecto.data.PerfilRepository
 import com.example.librisproyecto.data.PerfilUsuario
 import com.example.librisproyecto.data.Validaciones
 import com.example.librisproyecto.data.mensajeDeError
 import com.example.librisproyecto.ui.mostrarMensaje
+import com.example.librisproyecto.ui.Seccion
+import com.example.librisproyecto.ui.configurarNavegacion
+import com.example.librisproyecto.ui.irASeccion
+import com.example.librisproyecto.ui.SelectorImagen
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.imageview.ShapeableImageView
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-/** Perfil del alumno: foto (Firebase Storage), datos, cambio de correo/contraseña y cierre de sesión. */
+/** Perfil del alumno: foto (guardada en el dispositivo), datos, cambio de correo/contraseña y cierre de sesión. */
 class ajustes : AppCompatActivity() {
 
     private val auth by lazy { AuthRepository(this) }
@@ -32,16 +38,16 @@ class ajustes : AppCompatActivity() {
     private lateinit var ivFotoPerfil: ShapeableImageView
     private lateinit var pbFoto: View
     private var perfil: PerfilUsuario? = null
-    private var subiendoFoto = false
+    private var guardandoFoto = false
+    private var tieneFoto = false
 
-    private val seleccionarFoto =
-        registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
-            if (uri != null) subirFoto(uri)
-        }
+    // Cámara o galería; la imagen elegida se muestra en vista previa antes de guardarla
+    private val selector = SelectorImagen(this) { uri -> prepararVistaPrevia(uri) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_ajustes)
+        selector.restaurarEstado(savedInstanceState)
 
         val usuario = auth.usuarioActual
         if (usuario == null) {
@@ -51,22 +57,19 @@ class ajustes : AppCompatActivity() {
         ivFotoPerfil = findViewById(R.id.ivFotoPerfil)
         pbFoto = findViewById(R.id.pbFotoPerfil)
 
-        findViewById<View>(R.id.btnSalirAjustes).setOnClickListener { finish() }
-        val abrirSelector = View.OnClickListener {
-            if (!subiendoFoto) {
-                seleccionarFoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            }
-        }
+        configurarNavegacion(Seccion.CUENTA)
+        val abrirSelector = View.OnClickListener { abrirSelectorFoto() }
         ivFotoPerfil.setOnClickListener(abrirSelector)
         findViewById<View>(R.id.btnCambiarFoto).setOnClickListener(abrirSelector)
         findViewById<View>(R.id.filaCorreo).setOnClickListener { dialogoCambiarCorreo() }
         findViewById<View>(R.id.filaContrasena).setOnClickListener { dialogoCambiarContrasena() }
         findViewById<View>(R.id.btnVerHistorial).setOnClickListener {
-            startActivity(Intent(this, historial::class.java))
+            irASeccion(Seccion.CUENTA, Seccion.SOLICITUDES)
         }
         findViewById<View>(R.id.btnCerrarSesion).setOnClickListener { confirmarCierreSesion() }
 
         auth.sesion.perfilEnCache()?.let { mostrarPerfil(it) }
+        cargarFotoLocal(usuario.uid)
         cargarPerfil()
     }
 
@@ -78,10 +81,6 @@ class ajustes : AppCompatActivity() {
                 mostrarPerfil(actualizado)
             } catch (e: Exception) {
                 mostrarMensaje(mensajeDeError(e), error = true)
-            }
-            perfil?.let { p ->
-                runCatching { perfilRepo.cargarFoto(p.uid, p.fotoUrl) }
-                    .onSuccess { bitmap -> bitmap?.let(::mostrarFoto) }
             }
         }
     }
@@ -97,27 +96,99 @@ class ajustes : AppCompatActivity() {
         findViewById<TextView>(R.id.tvCorreoPerfil).text = texto(auth.usuarioActual?.email ?: p.correo, "Sin correo")
     }
 
+    // ---------------- Foto de perfil (almacenamiento local) ----------------
+
+    private fun cargarFotoLocal(uid: String) {
+        lifecycleScope.launch {
+            runCatching { perfilRepo.cargarFoto(uid) }.getOrNull()?.let(::mostrarFoto)
+        }
+    }
+
     private fun mostrarFoto(bitmap: Bitmap) {
+        tieneFoto = true
         ivFotoPerfil.setImageBitmap(bitmap)
     }
 
-    private fun subirFoto(uri: Uri) {
-        val uid = auth.usuarioActual?.uid ?: return irAlLogin()
-        subiendoFoto = true
+    private fun mostrarAvatarPredeterminado() {
+        tieneFoto = false
+        ivFotoPerfil.setImageResource(R.drawable.ic_avatar_inset)
+    }
+
+    private fun abrirSelectorFoto() {
+        if (guardandoFoto) return
+        selector.mostrarOpciones(
+            titulo = "Foto de perfil",
+            alEliminar = if (tieneFoto) ({ confirmarEliminarFoto() }) else null
+        )
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        selector.guardarEstado(outState)
+    }
+
+    /** Decodifica, corrige orientación y comprime la imagen; luego pide confirmación. */
+    private fun prepararVistaPrevia(uri: Uri) {
+        guardandoFoto = true
         pbFoto.visibility = View.VISIBLE
-        ivFotoPerfil.alpha = 0.5f
         lifecycleScope.launch {
             try {
-                mostrarFoto(perfilRepo.subirFoto(uid, uri))
-                mostrarMensaje("Foto de perfil actualizada")
-            } catch (e: Exception) {
-                mostrarMensaje(mensajeDeError(e), error = true)
-            } finally {
-                subiendoFoto = false
+                val imagen = withContext(Dispatchers.Default) {
+                    ImagenUtils.preparar(this@ajustes, uri, PerfilRepository.LADO_MAXIMO)
+                }
                 pbFoto.visibility = View.GONE
-                ivFotoPerfil.alpha = 1f
+                guardandoFoto = false
+                confirmarFoto(imagen)
+            } catch (e: Exception) {
+                pbFoto.visibility = View.GONE
+                guardandoFoto = false
+                mostrarMensaje(mensajeDeError(e), error = true)
             }
         }
+    }
+
+    private fun confirmarFoto(imagen: ImagenPreparada) {
+        val vista = layoutInflater.inflate(R.layout.dialog_vista_previa_perfil, null)
+        vista.findViewById<ShapeableImageView>(R.id.ivVistaPrevia).setImageBitmap(imagen.bitmap)
+        MaterialAlertDialogBuilder(this)
+            .setTitle("¿Usar esta foto?")
+            .setView(vista)
+            .setNegativeButton("Cancelar", null)
+            .setNeutralButton("Elegir otra") { _, _ -> abrirSelectorFoto() }
+            .setPositiveButton("Usar foto") { _, _ -> guardarFoto(imagen) }
+            .show()
+    }
+
+    private fun guardarFoto(imagen: ImagenPreparada) {
+        val uid = auth.usuarioActual?.uid ?: return irAlLogin()
+        guardandoFoto = true
+        lifecycleScope.launch {
+            try {
+                perfilRepo.guardarFoto(uid, imagen)
+                mostrarFoto(imagen.bitmap)
+                mostrarMensaje("Foto de perfil actualizada")
+            } catch (e: Exception) {
+                mostrarMensaje("No se pudo guardar la foto en el dispositivo. Revisa el espacio disponible.", error = true)
+            } finally {
+                guardandoFoto = false
+            }
+        }
+    }
+
+    private fun confirmarEliminarFoto() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Quitar foto de perfil")
+            .setMessage("Se mostrará de nuevo el avatar predeterminado.")
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Quitar") { _, _ ->
+                val uid = auth.usuarioActual?.uid ?: return@setPositiveButton irAlLogin()
+                lifecycleScope.launch {
+                    runCatching { perfilRepo.eliminarFoto(uid) }
+                        .onSuccess { mostrarAvatarPredeterminado(); mostrarMensaje("Foto de perfil eliminada") }
+                        .onFailure { mostrarMensaje("No se pudo eliminar la foto.", error = true) }
+                }
+            }
+            .show()
     }
 
     // ---------------- Cambiar correo ----------------

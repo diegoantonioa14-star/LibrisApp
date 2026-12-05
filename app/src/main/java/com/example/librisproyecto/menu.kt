@@ -12,13 +12,19 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.children
+import androidx.lifecycle.lifecycleScope
+import com.example.librisproyecto.data.AdminSolicitudesService
 import com.example.librisproyecto.data.AuthRepository
 import com.example.librisproyecto.data.EstadoSolicitud
 import com.example.librisproyecto.data.SolicitudesRepository
 import com.example.librisproyecto.ui.RecordatoriosPrestamo
+import com.example.librisproyecto.ui.Seccion
+import com.example.librisproyecto.ui.actualizarOpcionAdmin
 import com.example.librisproyecto.ui.animarEntrada
+import com.example.librisproyecto.ui.configurarNavegacion
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.firebase.firestore.ListenerRegistration
+import kotlinx.coroutines.launch
 
 class menu : AppCompatActivity() {
 
@@ -42,6 +48,7 @@ class menu : AppCompatActivity() {
             findViewById<TextView>(R.id.tvBienvenidaMenu).text = "Hola, $primerNombre"
         }
 
+        configurarNavegacion(Seccion.INICIO)
         findViewById<View>(R.id.btnSalir).setOnClickListener { confirmarCierreSesion() }
         abrirAlPulsar(R.id.btnCatalogo, activity_catalogolibros::class.java)
         abrirAlPulsar(R.id.btnRealizarMovimiento, activity_realizarmovimiento::class.java)
@@ -62,6 +69,7 @@ class menu : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         if (auth.usuarioActual == null) return
+        actualizarRolAdministrador()
         val badge = findViewById<TextView>(R.id.tvPendientesMenu)
         escuchas += solicitudes.escucharMisSolicitudes(
             alCambiar = { lista ->
@@ -81,6 +89,20 @@ class menu : AppCompatActivity() {
         super.onStop()
         escuchas.forEach { it.remove() }
         escuchas.clear()
+    }
+
+    /**
+     * Consulta el rol en el servidor (custom claim o documento en `administradores`) y muestra u
+     * oculta la sección de administración. El valor guardado solo decide qué se ve: las reglas de
+     * Firebase vuelven a validar el rol en cada operación administrativa.
+     */
+    private fun actualizarRolAdministrador() {
+        actualizarOpcionAdmin()
+        lifecycleScope.launch {
+            val esAdmin = runCatching { AdminSolicitudesService().esAdministrador() }.getOrNull() ?: return@launch
+            auth.sesion.esAdministrador = esAdmin
+            actualizarOpcionAdmin()
+        }
     }
 
     private fun abrirAlPulsar(id: Int, destino: Class<*>) {

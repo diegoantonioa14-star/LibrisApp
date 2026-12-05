@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Inicio de sesión: pantalla independiente, sin barra lateral ni navegación. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -6,76 +7,39 @@
     android:background="@color/libris_background"
     android:fitsSystemWindows="true">
 
-    <LinearLayout
+    <ScrollView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="horizontal">
+        android:fillViewport="true"
+        android:scrollbars="none">
 
-        <!-- FORMULARIO DE INICIO DE SESIÓN -->
-        <ScrollView
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:fillViewport="true"
-            android:scrollbars="none">
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="28dp"
+            android:paddingVertical="24dp">
 
             <LinearLayout
                 android:id="@+id/contenidoLogin"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:gravity="center_vertical"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
                 android:orientation="vertical"
-                android:paddingStart="24dp"
-                android:paddingTop="16dp"
-                android:paddingEnd="20dp"
-                android:paddingBottom="16dp">
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent"
+                app:layout_constraintVertical_bias="0.38"
+                app:layout_constraintWidth_max="@dimen/formulario_ancho_max">
 
-                <!-- LOGOTIPO -->
-                <FrameLayout
-                    android:id="@+id/contenedorLogo"
-                    android:layout_width="236dp"
-                    android:layout_height="200dp"
-                    android:layout_gravity="center_horizontal">
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:background="@drawable/bg_logo_halo" />
-
-                    <ImageView
-                        android:id="@+id/imgLogo"
-                        android:layout_width="180dp"
-                        android:layout_height="141dp"
-                        android:layout_gravity="center"
-                        android:contentDescription="Logotipo Libris"
-                        android:scaleType="fitCenter"
-                        android:src="@drawable/ic_libris_logo" />
-                </FrameLayout>
-
-                <TextView
-                    style="@style/Libris.Text.Display"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:gravity="center"
-                    android:text="Bienvenido" />
-
-                <TextView
-                    android:id="@+id/tvLemaLogin"
-                    style="@style/Libris.Text.Body"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:layout_marginBottom="28dp"
-                    android:gravity="center"
-                    android:text="Aprendizaje al alcance de tu mano"
-                    android:textColor="@color/libris_primary"
-                    android:textSize="15sp" />
+                <!-- MARCA -->
+                <include layout="@layout/view_marca_libris" />
 
                 <com.google.android.material.textfield.TextInputLayout
                     android:id="@+id/tilIdentificador"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/login_separacion_marca"
                     android:hint="Matrícula o correo electrónico"
                     app:startIconDrawable="@drawable/ic_badge">
 
@@ -92,7 +56,6 @@
                     android:id="@+id/tilContrasena"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="0dp"
                     android:hint="Contraseña"
                     app:endIconMode="password_toggle"
                     app:startIconDrawable="@drawable/ic_lock">
@@ -107,40 +70,46 @@
                         android:inputType="textPassword" />
                 </com.google.android.material.textfield.TextInputLayout>
 
-                <TextView
-                    android:id="@+id/tvOlvideContrasena"
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="end"
-                    android:background="?attr/selectableItemBackground"
-                    android:fontFamily="sans-serif-medium"
-                    android:paddingHorizontal="4dp"
-                    android:paddingVertical="10dp"
-                    android:text="¿Olvidaste tu contraseña?"
-                    android:textColor="@color/libris_primary"
-                    android:textSize="13sp" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                <com.google.android.material.checkbox.MaterialCheckBox
-                    android:id="@+id/cbRecordarSesion"
-                    style="@style/Libris.CheckBox"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="-6dp"
-                    android:checked="true"
-                    android:text="Mantener sesión iniciada" />
+                    <com.google.android.material.checkbox.MaterialCheckBox
+                        android:id="@+id/cbRecordarSesion"
+                        style="@style/Libris.CheckBox"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="-6dp"
+                        android:layout_weight="1"
+                        android:checked="true"
+                        android:text="Mantener sesión iniciada" />
+
+                    <TextView
+                        android:id="@+id/tvOlvideContrasena"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="?attr/selectableItemBackground"
+                        android:fontFamily="sans-serif-medium"
+                        android:paddingHorizontal="4dp"
+                        android:paddingVertical="10dp"
+                        android:text="¿Olvidaste tu contraseña?"
+                        android:textColor="@color/libris_primary"
+                        android:textSize="13sp" />
+                </LinearLayout>
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnIngresar"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="16dp"
                     android:text="Ingresar" />
 
                 <TextView
                     android:id="@+id/tvIrRegistro"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="center_horizontal"
                     android:layout_marginTop="8dp"
                     android:background="?attr/selectableItemBackground"
                     android:padding="12dp"
@@ -148,11 +117,8 @@
                     android:textColor="@color/libris_primary"
                     android:textSize="14sp" />
             </LinearLayout>
-        </ScrollView>
-
-        <!-- BANDA LATERAL DE MARCA -->
-        <include layout="@layout/view_banda_marca" />
-    </LinearLayout>
+        </androidx.constraintlayout.widget.ConstraintLayout>
+    </ScrollView>
 
     <include layout="@layout/view_exito" />
 </FrameLayout>

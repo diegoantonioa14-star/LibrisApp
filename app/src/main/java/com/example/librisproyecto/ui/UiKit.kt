@@ -107,6 +107,7 @@ fun TextView.aplicarEstilo(estado: EstadoSolicitud) {
         EstadoSolicitud.APROBADA -> R.color.libris_success_container to R.color.libris_success
         EstadoSolicitud.RECHAZADA -> R.color.libris_error_container to R.color.libris_error
         EstadoSolicitud.COMPLETADA -> R.color.libris_info_container to R.color.libris_info
+        EstadoSolicitud.CANCELADA -> R.color.libris_surface_variant to R.color.libris_text_secondary
     }
     aplicarEtiqueta(fondo, texto)
 }

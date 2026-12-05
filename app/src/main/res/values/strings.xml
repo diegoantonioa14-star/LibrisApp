@@ -1,4 +1,5 @@
 <resources>
     <string name="app_name">Libris</string>
+    <string name="registro_ir_login">¿Ya tienes cuenta? <b>Inicia sesión</b></string>
     <string name="login_ir_registro">¿No tienes cuenta? <b>Regístrate aquí</b></string>
 </resources>

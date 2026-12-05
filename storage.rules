@@ -1,12 +1,18 @@
 rules_version = '2';
 
-// Reglas de Firebase Storage para Libris.
+// Reglas de Firebase Storage para Libris Mobile.
 // Publicar en Firebase Console > Storage > Reglas (o con `firebase deploy --only storage`).
+// Estas reglas consultan Firestore: la consola pedirá autorizar a Storage para leerlo la
+// primera vez que se publiquen.
 service firebase.storage {
   match /b/{bucket}/o {
 
+    function autenticado() {
+      return request.auth != null;
+    }
+
     function esAdmin() {
-      return request.auth != null && (
+      return autenticado() && (
         request.auth.token.get('admin', false) == true ||
         firestore.exists(/databases/(default)/documents/administradores/$(request.auth.uid))
       );
@@ -17,17 +23,37 @@ service firebase.storage {
         && request.resource.contentType.matches('image/.*');
     }
 
-    // Foto de perfil: cualquiera con sesión puede verla; solo el dueño puede cambiarla.
-    match /usuarios/{uid}/perfil.jpg {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null && request.auth.uid == uid && imagenValida();
+    function rutaSolicitud(id) {
+      return /databases/(default)/documents/solicitudes/$(id);
     }
 
-    // Fotos de libros donados: las ven el donante y los administradores.
+    // La foto de perfil ya no se sube a Storage: se guarda solo en el teléfono del usuario.
+
+    // Fotografías opcionales de una donación: donaciones/{uid}/{solicitudId}/{portada|contraportada|isbn}.jpg
+    match /donaciones/{uid}/{solicitudId}/{archivo} {
+      // Solo el donante y los administradores.
+      allow read: if autenticado() && (request.auth.uid == uid || esAdmin());
+
+      // Se suben antes de crear la solicitud; una vez enviada, ya no se pueden cambiar.
+      allow create, update: if autenticado()
+        && request.auth.uid == uid
+        && archivo in ['portada.jpg', 'contraportada.jpg', 'isbn.jpg']
+        && imagenValida()
+        && !firestore.exists(rutaSolicitud(solicitudId));
+
+      // El donante las borra si el envío falló (la solicitud no existe) o si la canceló.
+      allow delete: if esAdmin() || (
+        autenticado() && request.auth.uid == uid && (
+          !firestore.exists(rutaSolicitud(solicitudId)) ||
+          firestore.get(rutaSolicitud(solicitudId)).data.estado == 'cancelada'
+        )
+      );
+    }
+
+    // Fotos de la versión anterior (una por donación, sin carpeta de solicitud): solo lectura.
     match /donaciones/{uid}/{archivo} {
-      allow read: if request.auth != null && (request.auth.uid == uid || esAdmin());
-      allow create: if request.auth != null && request.auth.uid == uid && imagenValida();
-      allow update, delete: if esAdmin();
+      allow read: if autenticado() && (request.auth.uid == uid || esAdmin());
+      allow write: if false;
     }
 
     match /{todo=**} {

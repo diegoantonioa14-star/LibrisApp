@@ -39,7 +39,8 @@
 
     <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:scrollbars="none">
 
         <LinearLayout
@@ -386,4 +387,5 @@
         </LinearLayout>
     </ScrollView>
 
+    <include layout="@layout/view_navegacion_inferior" />
 </LinearLayout>

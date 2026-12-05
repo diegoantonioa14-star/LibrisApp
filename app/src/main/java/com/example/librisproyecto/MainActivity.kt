@@ -35,6 +35,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var cbRecordar: MaterialCheckBox
     private lateinit var btnIngresar: MaterialButton
 
+    // Evita lanzar dos inicios de sesión o dos transiciones al pulsar repetidamente
+    private var ingresando = false
+
     private val registroLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { resultado ->
             val correo = resultado.data?.getStringExtra(registrodenuevacuenta.EXTRA_CORREO)
@@ -83,6 +86,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun intentarIngresar() {
+        if (ingresando) return
         val identificador = etIdentificador.text?.toString()?.trim().orEmpty()
         val contrasena = etContrasena.text?.toString().orEmpty()
         tilIdentificador.error = null
@@ -103,18 +107,20 @@ class MainActivity : AppCompatActivity() {
         if (!valido) return
 
         ocultarTeclado()
+        ingresando = true
         btnIngresar.mostrarCarga(true, "Verificando…")
         lifecycleScope.launch {
             try {
                 val perfil = auth.iniciarSesion(identificador, contrasena, cbRecordar.isChecked)
-                val nombre = perfil.primerNombre.ifBlank { "de nuevo" }
-                mostrarExito("¡Hola, $nombre!", "Inicio de sesión correcto") {
+                val saludo = perfil.primerNombre.let { if (it.isBlank()) "¡Bienvenido!" else "¡Bienvenido, $it!" }
+                mostrarExito(saludo, "Trasladándote al menú principal…") {
                     startActivity(Intent(this@MainActivity, menu::class.java))
                     @Suppress("DEPRECATION")
                     overridePendingTransition(R.anim.aparecer, R.anim.desaparecer)
                     finish()
                 }
             } catch (e: Exception) {
+                ingresando = false
                 btnIngresar.mostrarCarga(false)
                 val mensaje = mensajeDeError(e)
                 if (mensaje.contains("matrícula", ignoreCase = true)) tilIdentificador.error = mensaje

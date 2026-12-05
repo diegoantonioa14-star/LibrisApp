@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Tema base de la app (Material 3) -->
     <style name="Theme.LibrisProyecto" parent="Theme.Material3.Light.NoActionBar">
@@ -28,7 +28,7 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@color/libris_background</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
 
         <item name="textInputStyle">@style/Libris.TextInput</item>
         <item name="materialButtonStyle">@style/Libris.Button</item>
@@ -163,6 +163,73 @@
         <item name="android:background">@color/libris_outline</item>
     </style>
 
+    <!-- Etiqueta pequeña de estado (el color lo asigna aplicarEtiqueta) -->
+    <style name="Libris.Etiqueta" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/bg_tag</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:paddingStart">10dp</item>
+        <item name="android:paddingEnd">10dp</item>
+        <item name="android:paddingTop">3dp</item>
+        <item name="android:paddingBottom">3dp</item>
+        <item name="android:textColor">@color/libris_on_primary_container</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+
+    <!-- Filas de opción en hojas inferiores (cámara / galería / quitar) -->
+    <style name="Libris.FilaOpcion" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">56dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingStart">24dp</item>
+        <item name="android:paddingEnd">24dp</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <style name="Libris.FilaOpcion.Icono" parent="">
+        <item name="android:layout_width">24dp</item>
+        <item name="android:layout_height">24dp</item>
+        <item name="tint">@color/libris_primary</item>
+    </style>
+
+    <style name="Libris.FilaOpcion.Texto" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">20dp</item>
+        <item name="android:textColor">@color/libris_text</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+
+    <!-- Navegación inferior: indicador vino claro en la sección activa -->
+    <style name="Libris.BottomNav" parent="Widget.Material3.BottomNavigationView">
+        <item name="backgroundTint">@color/libris_surface</item>
+        <item name="elevation">0dp</item>
+        <item name="itemIconTint">@color/nav_item</item>
+        <item name="itemTextColor">@color/nav_item</item>
+        <item name="itemActiveIndicatorStyle">@style/Libris.BottomNav.Indicator</item>
+        <item name="labelVisibilityMode">labeled</item>
+        <item name="itemTextAppearanceActive">@style/Libris.BottomNav.Text.Active</item>
+        <item name="itemTextAppearanceInactive">@style/Libris.BottomNav.Text</item>
+        <!-- La raíz ya aplica fitsSystemWindows; evita duplicar el margen inferior -->
+        <item name="paddingBottomSystemWindowInsets">false</item>
+    </style>
+
+    <style name="Libris.BottomNav.Indicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">@color/libris_primary_container</item>
+    </style>
+
+    <style name="Libris.BottomNav.Text" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:textSize">12sp</item>
+    </style>
+
+    <style name="Libris.BottomNav.Text.Active" parent="Libris.BottomNav.Text">
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+
     <!-- ============ Tipografía ============ -->
     <style name="Libris.Text.Display" parent="">
         <item name="android:textColor">@color/libris_text</item>
@@ -219,13 +286,6 @@
         <item name="rippleColor">#1FB3261E</item>
     </style>
 
-    <!-- Banda lateral de marca (login y registro) -->
-    <style name="Libris.BandText" parent="">
-        <item name="android:textColor">@color/libris_primary</item>
-        <item name="android:fontFamily">sans-serif-black</item>
-        <item name="android:includeFontPadding">false</item>
-    </style>
-
     <!-- ============ Transiciones entre pantallas ============ -->
     <style name="Libris.WindowAnimations" parent="@android:style/Animation.Activity">
         <item name="android:activityOpenEnterAnimation">@anim/entrar_derecha</item>
@@ -277,7 +337,7 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@color/libris_primary_dark</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
         <item name="android:windowAnimationStyle">@null</item>
     </style>
 

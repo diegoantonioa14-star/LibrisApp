@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hoja inferior para elegir el origen de una fotografía -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingTop="8dp"
+    android:paddingBottom="24dp">
+
+    <TextView
+        android:id="@+id/tvTituloSelector"
+        style="@style/Libris.Text.Title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="24dp"
+        android:paddingVertical="12dp" />
+
+    <LinearLayout
+        android:id="@+id/opcionCamara"
+        style="@style/Libris.FilaOpcion">
+
+        <ImageView
+            style="@style/Libris.FilaOpcion.Icono"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_camera" />
+
+        <TextView
+            style="@style/Libris.FilaOpcion.Texto"
+            android:text="Tomar fotografía" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/opcionGaleria"
+        style="@style/Libris.FilaOpcion">
+
+        <ImageView
+            style="@style/Libris.FilaOpcion.Icono"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_galeria" />
+
+        <TextView
+            style="@style/Libris.FilaOpcion.Texto"
+            android:text="Elegir de la galería" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/opcionEliminar"
+        style="@style/Libris.FilaOpcion"
+        android:visibility="gone">
+
+        <ImageView
+            style="@style/Libris.FilaOpcion.Icono"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_eliminar"
+            app:tint="@color/libris_error" />
+
+        <TextView
+            style="@style/Libris.FilaOpcion.Texto"
+            android:text="Quitar fotografía"
+            android:textColor="@color/libris_error" />
+    </LinearLayout>
+</LinearLayout>

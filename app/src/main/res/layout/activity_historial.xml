@@ -8,13 +8,9 @@
     android:orientation="vertical">
 
     <!-- ENCABEZADO -->
-    <LinearLayout style="@style/Libris.Header">
-
-        <ImageView
-            android:id="@+id/btnSalirHistorial"
-            style="@style/Libris.HeaderIcon"
-            android:contentDescription="Regresar"
-            android:src="@drawable/ic_arrow_back" />
+    <LinearLayout
+        style="@style/Libris.Header"
+        android:paddingStart="20dp">
 
         <TextView
             style="@style/Libris.HeaderTitle"
@@ -70,6 +66,12 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Rechazadas" />
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipCanceladas"
+                        style="@style/Libris.FiltroChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Canceladas" />
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chipCompletadas"
                         style="@style/Libris.FiltroChip"
@@ -139,4 +141,5 @@
         </LinearLayout>
     </ScrollView>
 
+    <include layout="@layout/view_navegacion_inferior" />
 </LinearLayout>

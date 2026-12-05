@@ -11,7 +11,9 @@ import com.example.librisproyecto.data.Libro
 import com.example.librisproyecto.data.SolicitudesRepository
 import com.example.librisproyecto.data.TipoSolicitud
 import com.example.librisproyecto.data.mensajeDeError
+import com.example.librisproyecto.ui.Seccion
 import com.example.librisproyecto.ui.aplicarEtiqueta
+import com.example.librisproyecto.ui.configurarNavegacion
 import com.example.librisproyecto.ui.mostrarCarga
 import com.example.librisproyecto.ui.mostrarMensaje
 import com.google.android.material.bottomsheet.BottomSheetDialog
@@ -43,8 +45,8 @@ class activity_catalogolibros : AppCompatActivity() {
         estadoVacio = findViewById(R.id.estadoVacioCatalogo)
         tvEstadoVacio = findViewById(R.id.tvEstadoVacioCatalogo)
         progreso = findViewById(R.id.pbCatalogo)
+        configurarNavegacion(Seccion.CATALOGO)
 
-        findViewById<View>(R.id.btnSalirCatalogo).setOnClickListener { finish() }
         findViewById<TextView>(R.id.etBuscarLibro).doAfterTextChanged {
             filtro = it?.toString().orEmpty().trim()
             mostrarLibros()

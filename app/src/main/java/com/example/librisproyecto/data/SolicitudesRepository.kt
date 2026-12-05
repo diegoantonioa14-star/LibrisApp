@@ -1,19 +1,29 @@
 package com.example.librisproyecto.data
 
 import android.content.Context
-import android.graphics.Bitmap
+import android.util.Log
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
+import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.firestore
+import com.google.firebase.storage.StorageException
 import com.google.firebase.storage.StorageMetadata
 import com.google.firebase.storage.storage
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 
 /**
  * Operaciones del usuario sobre la biblioteca. Ninguna modifica libros ni préstamos:
- * todas crean una solicitud "pendiente" que debe resolver un administrador
+ * todas crean una solicitud "pendiente" en `solicitudes` que debe resolver un administrador
  * (ver [AdminSolicitudesService] y firestore.rules).
+ *
+ * Para impedir solicitudes duplicadas, cada préstamo o devolución pendiente se anota en
+ * `usuarios/{uid}.solicitudesActivas` ("{tipo}_{libroId}" → id de la solicitud) en el mismo
+ * lote que crea la solicitud. Las reglas exigen que la clave no existiera antes, así que el
+ * servidor rechaza duplicados aunque se modifique la app.
  */
 class SolicitudesRepository(context: Context) {
 
@@ -81,22 +91,22 @@ class SolicitudesRepository(context: Context) {
 
     suspend fun tieneSolicitudPendiente(tipo: TipoSolicitud, libroId: String): Boolean {
         val uid = uidActual()
-        return db.collection(COL_BLOQUEOS).document(idBloqueo(uid, tipo, libroId)).get().await().exists()
+        val clave = Solicitud.claveActiva(tipo, libroId) ?: return false
+        val usuario = db.collection(AuthRepository.COL_USUARIOS).document(uid).get().await()
+        @Suppress("UNCHECKED_CAST")
+        val activas = (usuario.get(CAMPO_ACTIVAS) as? Map<String, Any?>).orEmpty()
+        return activas.containsKey(clave)
     }
 
     suspend fun solicitarPrestamo(libro: Libro): String {
         if (!libro.disponible) throw LibrisException("Este libro no está disponible en este momento.")
-        return crearConBloqueo(TipoSolicitud.PRESTAMO, libro.id, null, libro.datosParaSolicitud())
+        return crearConClaveActiva(TipoSolicitud.PRESTAMO, libro.id, null, libro.datosParaSolicitud())
     }
 
     suspend fun solicitarDevolucion(prestamo: Prestamo): String =
-        crearConBloqueo(TipoSolicitud.DEVOLUCION, prestamo.libroId, prestamo.id, prestamo.datosLibro)
+        crearConClaveActiva(TipoSolicitud.DEVOLUCION, prestamo.libroId, prestamo.id, prestamo.datosLibro)
 
-    /**
-     * La solicitud y su "bloqueo" se escriben en un mismo lote. Las reglas exigen que el
-     * bloqueo no exista todavía, así que el servidor impide duplicados aunque se salte la app.
-     */
-    private suspend fun crearConBloqueo(
+    private suspend fun crearConClaveActiva(
         tipo: TipoSolicitud,
         libroId: String,
         prestamoId: String?,
@@ -115,39 +125,106 @@ class SolicitudesRepository(context: Context) {
             put("datosLibro", datosLibro.filterValues { it != null })
             if (prestamoId != null) put("prestamoId", prestamoId)
         }
-        val bloqueo = db.collection(COL_BLOQUEOS).document(idBloqueo(uid, tipo, libroId))
+        val clave = Solicitud.claveActiva(tipo, libroId)!!
         db.batch()
             .set(ref, datos)
-            .set(
-                bloqueo,
-                mapOf("usuarioId" to uid, "solicitudId" to ref.id, "libroId" to libroId, "tipo" to tipo.valor)
+            .update(
+                db.collection(AuthRepository.COL_USUARIOS).document(uid),
+                FieldPath.of(CAMPO_ACTIVAS, clave), ref.id
             )
             .commit().await()
         return ref.id
     }
 
-    suspend fun solicitarDonacion(donacion: DatosDonacion, foto: Bitmap?): String {
+    /**
+     * Crea la solicitud de donación. Las fotografías son opcionales: sin fotos no se usa
+     * Firebase Storage en absoluto. Si se adjuntan, se suben primero a
+     * `donaciones/{uid}/{solicitudId}/` y la solicitud guarda sus rutas; si algo falla, se borran
+     * las ya subidas para no dejar archivos huérfanos.
+     *
+     * @throws AlmacenamientoNoDisponibleException si hay fotos pero Storage no está activado.
+     */
+    suspend fun solicitarDonacion(
+        donacion: DatosDonacion,
+        fotos: Map<FotoDonacion, ByteArray> = emptyMap(),
+        alAvanzar: (subidas: Int, total: Int) -> Unit = { _, _ -> }
+    ): String {
         val uid = uidActual()
         val ref = db.collection(COL_SOLICITUDES).document()
-        var fotoUrl: String? = null
-        if (foto != null) {
-            val fotoRef = storage.reference.child("donaciones/$uid/${ref.id}.jpg")
-            fotoRef.putBytes(
-                ImagenUtils.comprimirJpeg(foto),
-                StorageMetadata.Builder().setContentType("image/jpeg").build()
-            ).await()
-            fotoUrl = fotoRef.downloadUrl.await().toString()
+        val rutas = fotos.keys.associateWith { FotoDonacion.ruta(uid, ref.id, it) }
+        val metadata = StorageMetadata.Builder().setContentType("image/jpeg").build()
+
+        try {
+            var subidas = 0
+            coroutineScope {
+                rutas.map { (foto, ruta) ->
+                    async {
+                        storage.reference.child(ruta).putBytes(fotos.getValue(foto), metadata).await()
+                        synchronized(this@SolicitudesRepository) { subidas++ }
+                        alAvanzar(subidas, rutas.size)
+                    }
+                }.awaitAll()
+            }
+
+            val datosLibro = buildMap {
+                put("titulo", donacion.titulo)
+                put("autor", donacion.autor)
+                put("isbn", Validaciones.normalizarIsbn(donacion.isbn))
+                if (donacion.editorial.isNotBlank()) put("editorial", donacion.editorial)
+                if (donacion.descripcion.isNotBlank()) put("descripcion", donacion.descripcion)
+            }
+            val datos = datosBase(uid, TipoSolicitud.DONACION) + buildMap {
+                put("datosLibro", datosLibro)
+                if (rutas.isNotEmpty()) put("fotos", rutas.mapKeys { it.key.clave })
+            }
+            ref.set(datos).await()
+            return ref.id
+        } catch (e: Exception) {
+            rutas.values.forEach { ruta ->
+                runCatching { storage.reference.child(ruta).delete().await() }
+            }
+            if (e is StorageException) {
+                Log.e(TAG, "Fallo al subir fotos de donación (código ${e.errorCode})", e)
+                throw traducirErrorDeSubida(e)
+            }
+            throw e
         }
-        val datosLibro = buildMap {
-            put("titulo", donacion.titulo)
-            put("autor", donacion.autor)
-            put("isbn", Validaciones.normalizarIsbn(donacion.isbn))
-            if (donacion.editorial.isNotBlank()) put("editorial", donacion.editorial)
-            if (donacion.descripcion.isNotBlank()) put("descripcion", donacion.descripcion)
-            if (fotoUrl != null) put("fotoUrl", fotoUrl)
+    }
+
+    // ---------------- Cancelar ----------------
+
+    /**
+     * Cancela una solicitud propia que sigue pendiente. El cambio de estado y la liberación de
+     * la clave activa se guardan juntos; las reglas verifican ambos en el servidor.
+     */
+    suspend fun cancelar(solicitud: Solicitud) {
+        val uid = uidActual()
+        if (solicitud.usuarioId != uid) throw LibrisException("Solo puedes cancelar tus propias solicitudes.")
+        if (!solicitud.estado.cancelable) {
+            throw LibrisException("Esta solicitud ya fue ${solicitud.estado.etiqueta.lowercase()} y no se puede cancelar.")
         }
-        ref.set(datosBase(uid, TipoSolicitud.DONACION) + mapOf("datosLibro" to datosLibro)).await()
-        return ref.id
+        val ref = db.collection(COL_SOLICITUDES).document(solicitud.id)
+        val lote = db.batch().update(
+            ref,
+            mapOf(
+                "estado" to EstadoSolicitud.CANCELADA.valor,
+                "fechaCancelacion" to FieldValue.serverTimestamp(),
+                "fechaActualizacion" to FieldValue.serverTimestamp()
+            )
+        )
+        solicitud.claveActiva?.let { clave ->
+            lote.update(
+                db.collection(AuthRepository.COL_USUARIOS).document(uid),
+                FieldPath.of(CAMPO_ACTIVAS, clave), FieldValue.delete()
+            )
+        }
+        lote.commit().await()
+
+        // Las fotos de una donación cancelada ya no se necesitan
+        solicitud.fotos.values.forEach { ruta ->
+            runCatching { storage.reference.child(ruta).delete().await() }
+                .onFailure { Log.w(TAG, "No se pudo borrar $ruta", it) }
+        }
     }
 
     private fun datosBase(uid: String, tipo: TipoSolicitud): Map<String, Any> {
@@ -165,13 +242,26 @@ class SolicitudesRepository(context: Context) {
     }
 
     companion object {
+        private const val TAG = "Solicitudes"
         const val COL_LIBROS = "libros"
         const val COL_PRESTAMOS = "prestamos"
         const val COL_SOLICITUDES = "solicitudes"
-        const val COL_BLOQUEOS = "solicitudesPendientes"
+        const val CAMPO_ACTIVAS = "solicitudesActivas"
         const val ESTADO_PRESTAMO_ACTIVO = "activo"
         const val ESTADO_PRESTAMO_DEVUELTO = "devuelto"
 
-        fun idBloqueo(uid: String, tipo: TipoSolicitud, libroId: String) = "${uid}_${tipo.valor}_$libroId"
+        /** Colección de la primera versión, reemplazada por [CAMPO_ACTIVAS]. Solo la usa la migración. */
+        const val COL_BLOQUEOS_LEGADO = "solicitudesPendientes"
+
+        /**
+         * Cuando el bucket de Storage no existe, el servidor responde 404 y el SDK lo reporta
+         * como "objeto no encontrado".
+         */
+        private fun traducirErrorDeSubida(e: StorageException): Exception = when (e.errorCode) {
+            StorageException.ERROR_OBJECT_NOT_FOUND,
+            StorageException.ERROR_BUCKET_NOT_FOUND,
+            StorageException.ERROR_PROJECT_NOT_FOUND -> AlmacenamientoNoDisponibleException()
+            else -> e
+        }
     }
 }

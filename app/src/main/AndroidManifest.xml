@@ -57,7 +57,27 @@
             android:name=".historial"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".admin.AdminSolicitudesActivity"
+            android:exported="false" />
+        <activity
+            android:name=".admin.AdminDetalleSolicitudActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".admin.MantenimientoActivity"
+            android:exported="false" />
 
+        <!-- Comparte con la app de cámara un archivo temporal donde guardar la foto -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.archivos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/rutas_archivos" />
+        </provider>
     </application>
 
 </manifest>

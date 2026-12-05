@@ -60,6 +60,19 @@
                 android:layout_marginTop="6dp" />
 
             <TextView
+                android:id="@+id/tvSolicitanteSolicitud"
+                style="@style/Libris.Text.Caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:drawablePadding="6dp"
+                android:gravity="center_vertical"
+                android:textColor="@color/libris_text"
+                android:visibility="gone"
+                app:drawableStartCompat="@drawable/ic_person"
+                app:drawableTint="@color/libris_text_secondary" />
+
+            <TextView
                 android:id="@+id/tvDetalleSolicitud"
                 style="@style/Libris.Text.Caption"
                 android:layout_width="match_parent"
@@ -122,4 +135,18 @@
                 android:textSize="13sp" />
         </LinearLayout>
     </LinearLayout>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnCancelarSolicitud"
+        style="@style/Libris.Button.Text"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="-8dp"
+        android:text="Cancelar solicitud"
+        android:textColor="@color/libris_error"
+        android:visibility="gone"
+        app:icon="@drawable/ic_eliminar"
+        app:iconTint="@color/libris_error" />
 </LinearLayout>

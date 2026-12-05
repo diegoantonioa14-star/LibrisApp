@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Bloque de marca más grande cuando hay altura suficiente -->
+    <dimen name="marca_halo">276dp</dimen>
+    <dimen name="marca_halo_alto">230dp</dimen>
+    <dimen name="marca_logo_ancho">220dp</dimen>
+    <dimen name="marca_logo_alto">172dp</dimen>
+    <dimen name="marca_texto">32sp</dimen>
+
+    <dimen name="login_separacion_marca">56dp</dimen>
+
+    <dimen name="registro_halo">200dp</dimen>
+    <dimen name="registro_halo_alto">168dp</dimen>
+    <dimen name="registro_logo_ancho">156dp</dimen>
+    <dimen name="registro_logo_alto">122dp</dimen>
+    <dimen name="registro_texto">26sp</dimen>
+</resources>

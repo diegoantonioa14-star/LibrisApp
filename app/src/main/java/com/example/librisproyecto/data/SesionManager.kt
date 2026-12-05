@@ -43,10 +43,13 @@ class SesionManager(context: Context) {
         )
     }
 
-    /** URL de la foto de perfil que corresponde al archivo guardado en el dispositivo. */
-    var fotoUrlEnCache: String
-        get() = prefs.getString(KEY_FOTO_CACHE, "").orEmpty()
-        set(valor) = prefs.edit().putString(KEY_FOTO_CACHE, valor).apply()
+    /**
+     * Copia local del rol, solo para decidir qué opciones mostrar al instante.
+     * La autorización real la deciden las reglas de Firestore y Storage.
+     */
+    var esAdministrador: Boolean
+        get() = prefs.getBoolean(KEY_ADMIN, false)
+        set(valor) = prefs.edit().putBoolean(KEY_ADMIN, valor).apply()
 
     fun limpiar() {
         prefs.edit().clear().apply()
@@ -55,6 +58,6 @@ class SesionManager(context: Context) {
     private companion object {
         const val PREFS = "LibrisSession"
         const val KEY_RECORDAR = "recordarSesion"
-        const val KEY_FOTO_CACHE = "fotoUrlCache"
+        const val KEY_ADMIN = "esAdministrador"
     }
 }

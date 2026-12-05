@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ancho máximo de los formularios de Login y Registro (tabletas y horizontal) -->
+    <dimen name="formulario_ancho_max">440dp</dimen>
+
+    <!-- Bloque de marca: pantallas de altura compacta -->
+    <dimen name="marca_halo">220dp</dimen>
+    <dimen name="marca_halo_alto">184dp</dimen>
+    <dimen name="marca_logo_ancho">170dp</dimen>
+    <dimen name="marca_logo_alto">133dp</dimen>
+    <dimen name="marca_texto">28sp</dimen>
+
+    <!-- Login: separación entre la marca y el formulario -->
+    <dimen name="login_separacion_marca">44dp</dimen>
+
+    <!-- Registro: marca más compacta para dar protagonismo al formulario -->
+    <dimen name="registro_halo">164dp</dimen>
+    <dimen name="registro_halo_alto">138dp</dimen>
+    <dimen name="registro_logo_ancho">128dp</dimen>
+    <dimen name="registro_logo_alto">100dp</dimen>
+    <dimen name="registro_texto">24sp</dimen>
+</resources>
