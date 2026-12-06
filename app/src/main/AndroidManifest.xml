@@ -15,8 +15,13 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.LibrisProyecto">
 
+        <!-- Descarga el escáner de códigos de barras de Google Play services al instalar la app -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="barcode_ui" />
+
         <activity
-            android:name=".SplashActivity"
+            android:name=".pantallas.PantallaBienvenida"
             android:exported="true"
             android:theme="@style/Theme.Libris.Splash">
             <intent-filter>
@@ -26,46 +31,46 @@
             </intent-filter>
         </activity>
         <activity
-            android:name=".MainActivity"
+            android:name=".pantallas.PantallaInicioSesion"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".registrodenuevacuenta"
+            android:name=".pantallas.PantallaRegistro"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".menu"
+            android:name=".pantallas.PantallaInicio"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".activity_catalogolibros"
+            android:name=".pantallas.PantallaCatalogo"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".activity_realizarmovimiento"
+            android:name=".pantallas.PantallaPrestamos"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".transacciones"
+            android:name=".pantallas.PantallaDonacion"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".ajustes"
+            android:name=".pantallas.PantallaCuenta"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".historial"
+            android:name=".pantallas.PantallaSolicitudes"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".admin.AdminSolicitudesActivity"
+            android:name=".pantallas.admin.PantallaAdminSolicitudes"
             android:exported="false" />
         <activity
-            android:name=".admin.AdminDetalleSolicitudActivity"
+            android:name=".pantallas.admin.PantallaAdminDetalle"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".admin.MantenimientoActivity"
+            android:name=".pantallas.admin.PantallaAuditoria"
             android:exported="false" />
 
         <!-- Comparte con la app de cámara un archivo temporal donde guardar la foto -->

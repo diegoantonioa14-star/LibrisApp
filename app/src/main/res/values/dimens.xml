@@ -12,11 +12,4 @@
 
     <!-- Login: separación entre la marca y el formulario -->
     <dimen name="login_separacion_marca">44dp</dimen>
-
-    <!-- Registro: marca más compacta para dar protagonismo al formulario -->
-    <dimen name="registro_halo">164dp</dimen>
-    <dimen name="registro_halo_alto">138dp</dimen>
-    <dimen name="registro_logo_ancho">128dp</dimen>
-    <dimen name="registro_logo_alto">100dp</dimen>
-    <dimen name="registro_texto">24sp</dimen>
 </resources>

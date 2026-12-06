@@ -2,7 +2,13 @@
 
 Proyecto: `libris-d171e` · paquete Android: `com.example.librisproyecto` · bucket: `libris-d171e.firebasestorage.app`
 
-Todo lo que depende del código ya está implementado. Esta guía cubre lo que solo se puede hacer desde Firebase Console (o con Firebase CLI) porque requiere permisos de propietario del proyecto. **Ningún paso de esta guía se ejecutó todavía sobre el proyecto real**: la base de datos sigue como estaba.
+Todo lo que depende del código ya está implementado. Esta guía cubre lo que solo se puede hacer desde Firebase Console (o con Firebase CLI) porque requiere permisos de propietario del proyecto.
+
+**Estado del proyecto real (5 de diciembre de 2026):**
+
+- **Hecho:** paso 4 (primer administrador creado), paso 5 (reglas de Firestore publicadas, incluida la fusión de `prestamos` en `solicitudes`), paso 7 (auditoría revisada: 0 libros sin ISBN) y la limpieza de datos de [§4](#4-migración-de-datos-y-auditoría). El ciclo completo de préstamo y devolución se probó en un teléfono con las reglas publicadas.
+- **Opcional:** volver a publicar `firestore.rules` para quitar del servidor los bloques de las colecciones antiguas (`solicitudesPendientes`, `movimientos`, `donaciones`, `prestamos`). Ya no existen, así que no cambia el funcionamiento.
+- **Sin confirmar desde aquí:** pasos 1 y 2 (nombre público y plantillas de correo) y pasos 3 y 6 (Storage y sus reglas). Mientras Storage no esté activado, las donaciones se envían sin fotos.
 
 ---
 
@@ -13,10 +19,10 @@ Todo lo que depende del código ya está implementado. Esta guía cubre lo que s
 | 1 | Configuración del proyecto → General | Cambiar **Nombre público** (*Public-facing name*) a `Libris Mobile`. | Los correos dicen `project-xxxx` o `libris-d171e`. |
 | 2 | Authentication → Templates | Configurar las plantillas en español ([§5](#5-plantillas-de-correo)). | Los correos llegan con el texto predeterminado de Firebase. |
 | 3 | Storage → **Comenzar** *(opcional)* | Crear el bucket. Solo hace falta para adjuntar fotos a las donaciones; la app funciona sin él. Desde 2026 Firebase exige el plan **Blaze** para Storage; con el uso de una biblioteca escolar se queda dentro de la cuota gratuita, pero hay que asociar una cuenta de facturación (conviene crear una alerta de presupuesto de 1 USD). | Las donaciones se envían sin fotos (la app avisa y ofrece enviarlas solo con los datos). La foto de perfil **no** usa Storage. |
-| 4 | Firestore → colección `administradores` | Crear un documento con ID = **UID** del bibliotecario (Authentication → Usuarios → copiar UID). Contenido: `{ "nombre": "…" }`. | Hoy hay **0 administradores**: nadie puede aprobar solicitudes ni abrir el panel. |
-| 5 | Firestore Database → Reglas | Pegar [`firestore.rules`](../firestore.rules) y **Publicar**. El editor valida la sintaxis al publicar. | **Las reglas actuales están abiertas** (el diagnóstico pudo leer todo sin sesión). Cualquiera puede modificar libros y solicitudes. |
+| 4 | Firestore → colección `administradores` | Crear un documento con ID = **UID** del bibliotecario (Authentication → Usuarios → copiar UID). Contenido: `{ "nombre": "…" }`. | Nadie puede aprobar solicitudes ni abrir el panel. |
+| 5 | Firestore Database → Reglas | Pegar [`firestore.rules`](../firestore.rules) y **Publicar**. El editor valida la sintaxis al publicar. | La base de datos queda con las reglas anteriores: abiertas, o incompatibles con el flujo de solicitudes (aprobar un préstamo falla con "No tienes permiso"). |
 | 6 | Storage → Reglas | Pegar [`storage.rules`](../storage.rules) y **Publicar**. La consola pedirá permiso para que Storage consulte Firestore: aceptarlo. | Las fotos de donación quedan sin proteger o bloqueadas. |
-| 7 | App → pestaña **Admin** de la barra inferior → icono de herramientas (Mantenimiento de datos) | Con la cuenta administradora, ejecutar la migración ([§4](#4-migración-de-datos)). | Los libros sin `disponible` se ven como no disponibles. |
+| 7 | App → pestaña **Admin** → icono de gráfica (Auditoría) | Revisar que no haya libros sin ISBN ni préstamos vencidos. | — |
 
 Con Firebase CLI (requiere Node.js, que no está instalado en este equipo) los pasos 5 y 6 equivalen a:
 
@@ -26,7 +32,7 @@ firebase login
 firebase deploy --only firestore:rules,storage
 ```
 
-> **Orden importante:** publica las reglas (5) **después** de crear el administrador (4) y **antes** de distribuir la nueva versión de la app. Las versiones anteriores de la app escriben en `solicitudesPendientes`, que las nuevas reglas ya no aceptan: hay que actualizar la app en todos los teléfonos.
+> **Orden importante:** publica las reglas (5) **después** de crear el administrador (4) y **antes** de distribuir la nueva versión de la app. Las versiones anteriores de la app usan `solicitudesPendientes` y `prestamos`, que las reglas publicadas ya no aceptan: hay que actualizar la app en todos los teléfonos.
 
 No se necesitan índices compuestos: las consultas usan uno o dos filtros de igualdad y el orden se aplica en el cliente.
 
@@ -50,25 +56,18 @@ libros/{libroId}
   titulo, autor, editorial, isbn, descripcion?,
   disponible: bool                    ← ÚNICO campo de disponibilidad
   donacionId?, donadoPor?, creadoEn?, actualizadoEn?
-  [estado: "Disponible" | "Prestado"  ← formato anterior; se elimina con la migración]
 
-prestamos/{prestamoId}                ← los crea un administrador al aprobar
-  usuarioId, libroId, solicitudId, datosLibro{titulo, autor, isbn?, editorial?},
-  estado: "activo" | "devuelto", fechaPrestamo, fechaLimite, fechaDevolucion?
-
-solicitudes/{solicitudId}             ← colección ÚNICA para los tres tipos
+solicitudes/{solicitudId}             ← colección ÚNICA para los tres tipos (también guarda los préstamos)
   usuarioId, nombreUsuario, matricula,
   tipo: "prestamo" | "devolucion" | "donacion",
   estado: "pendiente" | "aprobada" | "rechazada" | "cancelada" | "completada",
   libroId?            (préstamo y devolución; en donación, el libro creado al registrarla)
-  prestamoId?         (devolución; en préstamo, el préstamo creado al aprobar)
+  prestamoId?         (devolución: id de la solicitud de préstamo aprobada que se devuelve)
+  fechaPrestamo?, fechaLimite?, fechaDevolucion?   (préstamo: al aprobar y al devolver)
   datosLibro{titulo, autor, isbn?, editorial?, descripcion?},
   fotos?{portada, contraportada, isbn}    (donación: rutas de Storage)
   comentarioAdministrador, resueltoPor?,
   fechaCreacion, fechaActualizacion, fechaCancelacion?, fechaResolucion?
-
-solicitudesPendientes/*               ← LEGADO: candados de la versión anterior; se migran y se borran
-movimientos/*, donaciones/*           ← LEGADO: historial de la versión anterior, solo lectura
 ```
 
 **Storage**
@@ -81,19 +80,19 @@ donaciones/{uid}/{solicitudId}/isbn.jpg
 
 ### Por qué `solicitudes` y `solicitudesPendientes` no eran duplicados
 
-`solicitudesPendientes` no guardaba solicitudes: cada documento era un **candado** (`{uid}_{tipo}_{libroId}`) para impedir dos solicitudes pendientes del mismo libro. Ahora ese candado vive dentro del propio usuario (`usuarios/{uid}.solicitudesActivas`), se escribe en el mismo lote que la solicitud y las reglas exigen que la clave no existiera antes. Así queda **una sola colección** de solicitudes y el usuario no puede saltarse la restricción aunque modifique la app. La colección vieja no se borra automáticamente: ver [§4](#4-migración-de-datos).
+`solicitudesPendientes` no guardaba solicitudes: cada documento era un **candado** (`{uid}_{tipo}_{libroId}`) para impedir dos solicitudes pendientes del mismo libro. Ahora ese candado vive dentro del propio usuario (`usuarios/{uid}.solicitudesActivas`), se escribe en el mismo lote que la solicitud y las reglas exigen que la clave no existiera antes. Así queda **una sola colección** de solicitudes y el usuario no puede saltarse la restricción aunque modifique la app. Esa colección ya se borró (ver [§4](#4-migración-de-datos-y-auditoría)).
 
 ### Ciclo de vida de una solicitud
 
 | Tipo | Transiciones | Efecto |
 |------|--------------|--------|
-| Préstamo | pendiente → **aprobada** → completada | Al aprobar (transacción): se vuelve a leer el libro; si ya no está `disponible`, falla. Se crea el préstamo y el libro pasa a `disponible: false`. Pasa a *completada* cuando se confirma la devolución. |
-| Devolución | pendiente → **completada** | Solo cuando el administrador confirma que recibió el libro: el préstamo pasa a `devuelto` y el libro a `disponible: true`. |
+| Préstamo | pendiente → **aprobada** → completada | Al aprobar (transacción): se vuelve a leer el libro; si ya no está `disponible`, falla. La solicitud guarda `fechaPrestamo` y `fechaLimite` y el libro pasa a `disponible: false`. Mientras está *aprobada*, **es** el préstamo en curso (no hay colección `prestamos`). Pasa a *completada*, con `fechaDevolucion`, cuando se confirma la devolución. |
+| Devolución | pendiente → **completada** | Solo cuando el administrador confirma que recibió el libro: la solicitud de préstamo pasa a *completada* y el libro a `disponible: true`. |
 | Donación | pendiente → aprobada → **completada** (o pendiente → completada) | *Aprobar* solo acepta la propuesta. El libro entra al catálogo únicamente al pulsar **Registrar en el catálogo**. |
 | Cualquiera | pendiente → rechazada (donación: también desde aprobada) | Comentario obligatorio. |
 | Cualquiera | pendiente → **cancelada** | Solo el dueño. Es final: un administrador ya no puede aprobarla (lo impiden la app y las reglas). |
 
-Todas las acciones del administrador se hacen en transacciones (`AdminSolicitudesService`), y al resolver se libera la clave en `solicitudesActivas` para que el alumno pueda volver a pedir el libro.
+Todas las acciones del administrador se hacen en transacciones (`ServicioAdministracion`), y al resolver se libera la clave en `solicitudesActivas` para que el alumno pueda volver a pedir el libro.
 
 ---
 
@@ -102,14 +101,14 @@ Todas las acciones del administrador se hacen en transacciones (`AdminSolicitude
 **Firestore** ([`firestore.rules`](../firestore.rules))
 
 - **Roles:** administrador = documento `administradores/{uid}` o custom claim `admin`. Nadie puede escribirse ese documento ni asignarse un rol en su perfil.
-- **Solicitudes:** un usuario solo lee y crea las suyas, siempre en `pendiente`, con fechas del servidor y la matrícula de su perfil. En préstamo, el libro debe estar disponible; en devolución, el préstamo debe ser suyo y estar activo; en donación, las fotos son opcionales, pero si vienen, cada ruta debe ser la exacta.
+- **Solicitudes:** un usuario solo lee y crea las suyas, siempre en `pendiente`, con fechas del servidor y la matrícula de su perfil. En préstamo, el libro debe estar disponible; en devolución, la solicitud de préstamo debe ser suya y estar *aprobada*; en donación, las fotos son opcionales, pero si vienen, cada ruta debe ser la exacta.
 - **Duplicados:** la clave `{tipo}_{libroId}` no puede existir antes y debe apuntar a la solicitud creada en el mismo lote.
 - **Cancelación:** solo el dueño, solo desde `pendiente`, solo cambia `estado`, `fechaCancelacion` y `fechaActualizacion`, y libera su clave en el mismo lote.
-- **Administrador:** solo transiciones válidas de la tabla anterior; *rechazada* exige comentario; una *cancelada* no se puede tocar; un préstamo aprobado debe apuntar a un préstamo creado en la misma transacción.
-- **Préstamos:** solo se crean si el libro estaba disponible y queda no disponible en la misma operación, de modo que dos aprobaciones del mismo ejemplar no pueden pasar a la vez. Solo se cierran (`activo → devuelto`) si el libro vuelve a estar disponible.
+- **Administrador:** solo transiciones válidas de la tabla anterior; *rechazada* exige comentario; una *cancelada* no se puede tocar.
+- **Préstamos:** una solicitud de préstamo solo se aprueba si el libro estaba disponible y queda no disponible en la misma operación, de modo que dos aprobaciones del mismo ejemplar no pueden pasar a la vez. Solo se completa si el libro vuelve a estar disponible.
 - **Libros:** solo administradores; `disponible` debe ser booleano.
 - **Perfil:** el usuario solo cambia `fotoUrl`, `correo` (igual al verificado en Firebase Auth) y sus claves activas.
-- Las solicitudes **no se borran** (son historial). `movimientos`, `donaciones` y `solicitudesPendientes` quedan de solo lectura, salvo que el administrador puede borrar los candados ya migrados.
+- Las solicitudes **no se borran** (son historial). Cualquier colección que no aparece en las reglas queda cerrada.
 
 **Storage** ([`storage.rules`](../storage.rules))
 
@@ -119,40 +118,36 @@ Todas las acciones del administrador se hacen en transacciones (`AdminSolicitude
 
 ---
 
-## 4. Migración de datos
+## 4. Migración de datos y auditoría
+
+### Migración desde la versión anterior (5 de diciembre de 2026)
 
 Antes de tocar nada se hizo un respaldo local de todas las colecciones en `respaldos/firestore-2026-12-05.json`. La carpeta está en `.gitignore` porque contiene datos personales: guárdala en un lugar seguro.
 
-### Problemas encontrados en los datos actuales
+Todos los datos de la versión anterior eran de prueba, así que se limpiaron a mano desde la consola:
 
-| Problema | Qué hacer |
-|----------|-----------|
-| Libros con disponibilidad en dos campos (`estado` de texto y `disponible`) | Migración automática (abajo). |
-| Hay 0 administradores | Paso 4 de §1. |
-| Reglas abiertas | Paso 5 de §1. |
-| Dos usuarios comparten la misma matrícula | Revisar a mano en `usuarios` cuál es la correcta. La app no puede decidirlo. |
-| `matriculas` solo tiene índice para 1 de 3 usuarios | Se corrige sola: cada usuario inicia sesión **una vez con su correo** y la app crea su índice. |
-| Solicitud de préstamo pendiente cuyo libro ya no existe ("Mi mami") | Rechazarla desde el panel de administración con el motivo. |
-| 2 préstamos "Activo" en `movimientos` (versión anterior), uno de *Harry Potter*, que en `libros` figura como disponible | Confirmar con la biblioteca si esos libros siguen prestados. Si es así, recrearlos en `prestamos` desde la consola y poner el libro en `disponible: false`. |
-| Un libro tiene el ISBN escrito dentro de `editorial` | Corregirlo a mano en la consola. |
-| Documento antiguo en `donaciones` | Se conserva como historial, en solo lectura. |
+- Se borraron las cuentas de prueba "vegeta" y "goku", tanto en Authentication como en `usuarios`. Con eso desapareció la matrícula repetida.
+- Se borraron las colecciones `movimientos`, `donaciones` y `solicitudesPendientes` (los candados ahora viven en `usuarios/{uid}.solicitudesActivas`).
+- Harry Potter quedó con `editorial: "Salamandra"` y sin el campo de texto `estado`; la disponibilidad vive solo en `disponible`.
+- Se creó el primer documento en `administradores`.
+- La colección `prestamos` se eliminó del diseño: un préstamo es una solicitud de préstamo *aprobada*.
 
-### Migración desde la app (pantalla *Mantenimiento*, solo administradores)
+Con eso, la app ya no incluye herramientas de migración.
 
-La pantalla muestra primero una auditoría con todo lo anterior. Los pasos:
+### Auditoría (pestaña Admin → icono de gráfica)
 
-1. **Agregar «disponible» a los libros** *(seguro)*: escribe el booleano en los libros que solo tienen `estado` (`"Prestado"` = `false`, cualquier otro valor = `true`). No borra nada.
-2. **Migrar bloqueos** *(seguro)*: copia a `usuarios/{uid}.solicitudesActivas` los candados de `solicitudesPendientes` cuya solicitud sigue pendiente. No borra nada.
-3. **Eliminar el campo «estado»** *(destructivo)*: solo se habilita cuando todos los libros tienen el booleano, y pide confirmación.
-4. **Eliminar `solicitudesPendientes`** *(destructivo)*: solo se habilita cuando no queda ningún candado pendiente por migrar, y pide confirmación.
+Resumen de solo lectura para el administrador:
 
-Los pasos 3 y 4 son opcionales y **no se ejecutaron**: la app funciona igual con esos datos presentes. Hazlos solo cuando hayas comprobado que los pasos 1 y 2 terminaron bien.
+- **Libros:** total, disponibles, prestados y libros sin ISBN.
+- **Usuarios:** alumnos registrados, administradores, matrículas repetidas y usuarios sin índice en `matriculas`.
+- **Solicitudes:** total, pendientes por tipo y préstamos pendientes cuyo libro ya no existe.
+- **Préstamos:** en curso y vencidos (con el título y el alumno).
 
 ---
 
 ## 5. Plantillas de correo
 
-La app ya pide a Firebase los correos en español (`auth.setLanguageCode("es")` en `AuthRepository`). Firebase guarda una versión de cada plantilla **por idioma**, así que hay que editar la versión en español:
+La app ya pide a Firebase los correos en español (`setLanguageCode("es")` en `ServicioAutenticacion`). Firebase guarda una versión de cada plantilla **por idioma**, así que hay que editar la versión en español:
 
 1. Authentication → **Templates** → icono de idioma (*Template language*) → **Español**.
 2. En cada plantilla, el lápiz para editarla. *Nombre del remitente*: `Libris Mobile`. *Responder a*: el correo de la biblioteca, si se quiere recibir respuestas.

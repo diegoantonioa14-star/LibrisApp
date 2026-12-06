@@ -1,8 +1,9 @@
 package com.example.librisproyecto
 
-import com.example.librisproyecto.data.Validaciones
+import com.example.librisproyecto.utilidades.Validaciones
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Date
@@ -67,5 +68,16 @@ class ValidacionesTest {
         assertEquals(3L, Validaciones.diasRestantes(Date(ahora.time + 3 * dia), ahora))
         assertEquals(-1L, Validaciones.diasRestantes(Date(ahora.time - dia / 2), ahora))
         assertEquals(-2L, Validaciones.diasRestantes(Date(ahora.time - 2 * dia), ahora))
+    }
+
+    @Test
+    fun isbnDesdeCodigoDeBarras() {
+        assertEquals("9788498382662", Validaciones.isbnDeCodigoBarras("9788498382662"))
+        assertEquals("9780306406157", Validaciones.isbnDeCodigoBarras(" 9780306406157 "))
+        // EAN-13 válido pero de un producto que no es libro
+        assertNull(Validaciones.isbnDeCodigoBarras("4006381333931"))
+        // Dígito de control incorrecto, o formato que no es EAN-13
+        assertNull(Validaciones.isbnDeCodigoBarras("9780306406158"))
+        assertNull(Validaciones.isbnDeCodigoBarras("080442957X"))
     }
 }

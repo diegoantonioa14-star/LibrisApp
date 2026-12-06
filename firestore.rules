@@ -4,7 +4,8 @@ rules_version = '2';
 // Publicar en Firebase Console > Firestore Database > Reglas (o con `firebase deploy --only firestore:rules`).
 //
 // Principios:
-//  - Un usuario solo lee lo suyo y solo crea solicitudes "pendiente"; nunca toca libros ni préstamos.
+//  - Un usuario solo lee lo suyo y solo crea solicitudes "pendiente"; nunca toca libros.
+//  - Un préstamo no tiene colección propia: es una solicitud de préstamo "aprobada".
 //  - Un usuario puede cancelar su propia solicitud mientras siga pendiente (estado final).
 //  - Solo un administrador aprueba, rechaza o completa, siguiendo la máquina de estados de abajo.
 //  - Las solicitudes no se borran: quedan como historial.
@@ -43,10 +44,6 @@ service cloud.firestore {
 
     function rutaLibro(id) {
       return /databases/$(database)/documents/libros/$(id);
-    }
-
-    function rutaPrestamo(id) {
-      return /databases/$(database)/documents/prestamos/$(id);
     }
 
     function textoValido(valor, maximo) {
@@ -154,31 +151,6 @@ service cloud.firestore {
       allow delete: if esAdmin();
     }
 
-    // ---------- Préstamos (solo los crea/cierra un administrador) ----------
-    match /prestamos/{prestamoId} {
-      allow read: if autenticado() && (resource.data.usuarioId == request.auth.uid || esAdmin());
-
-      // Aprobar un préstamo: el libro debía estar disponible y queda prestado en la misma
-      // operación, y la solicitud aprobada apunta a este préstamo. Dos aprobaciones del mismo
-      // ejemplar no pueden pasar ambas.
-      allow create: if esAdmin()
-        && request.resource.data.estado == 'activo'
-        && get(rutaLibro(request.resource.data.libroId)).data.get('disponible', false) == true
-        && getAfter(rutaLibro(request.resource.data.libroId)).data.disponible == false
-        && getAfter(rutaSolicitud(request.resource.data.solicitudId)).data.estado == 'aprobada'
-        && getAfter(rutaSolicitud(request.resource.data.solicitudId)).data.prestamoId == prestamoId;
-
-      // Confirmar la devolución: el préstamo se cierra y el libro vuelve a estar disponible.
-      allow update: if esAdmin()
-        && resource.data.estado == 'activo'
-        && request.resource.data.estado == 'devuelto'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'fechaDevolucion'])
-        && (!exists(rutaLibro(resource.data.libroId))
-            || getAfter(rutaLibro(resource.data.libroId)).data.disponible == true);
-
-      allow delete: if false;
-    }
-
     // ---------- Solicitudes ----------
     function datosBaseValidos(d) {
       return d.usuarioId == request.auth.uid
@@ -206,15 +178,17 @@ service cloud.firestore {
         && get(rutaLibro(d.libroId)).data.get('disponible', false) == true;
     }
 
+    // prestamoId es el id de la solicitud de préstamo aprobada (el préstamo en curso).
     function devolucionValida(id, d) {
-      let prestamo = get(rutaPrestamo(d.prestamoId)).data;
+      let prestamo = get(rutaSolicitud(d.prestamoId)).data;
       return d.keys().hasOnly(['usuarioId', 'nombreUsuario', 'matricula', 'tipo', 'libroId', 'prestamoId',
                                'datosLibro', 'estado', 'comentarioAdministrador', 'fechaCreacion',
                                'fechaActualizacion'])
         && d.prestamoId is string
         && claveActivaValida(id, d)
         && prestamo.usuarioId == request.auth.uid
-        && prestamo.estado == 'activo'
+        && prestamo.tipo == 'prestamo'
+        && prestamo.estado == 'aprobada'
         && prestamo.libroId == d.libroId;
     }
 
@@ -274,14 +248,28 @@ service cloud.firestore {
       return transicionAdminValida(resource.data.tipo, resource.data.estado, d.estado)
         && d.diff(resource.data).affectedKeys().hasOnly([
              'estado', 'comentarioAdministrador', 'fechaActualizacion', 'fechaResolucion',
-             'resueltoPor', 'prestamoId', 'libroId'])
+             'resueltoPor', 'libroId', 'fechaPrestamo', 'fechaLimite', 'fechaDevolucion'])
         && d.get('comentarioAdministrador', '') is string
         && d.get('comentarioAdministrador', '').size() <= 500
         && (d.estado != 'rechazada' || d.get('comentarioAdministrador', '').size() > 0)
         && d.resueltoPor == request.auth.uid
-        // Un préstamo aprobado debe apuntar a un préstamo creado en la misma transacción
-        && (resource.data.tipo != 'prestamo' || d.estado != 'aprobada'
-            || getAfter(rutaPrestamo(d.prestamoId)).data.solicitudId == id);
+        && (resource.data.tipo != 'prestamo' || prestamoResueltoValido(resource.data, d));
+    }
+
+    // Aprobar un préstamo: el libro debía estar disponible y queda prestado en la misma
+    // transacción, con fecha de préstamo y fecha límite. Dos aprobaciones del mismo ejemplar no
+    // pueden pasar ambas.
+    // Completarlo (al confirmar la devolución): el libro vuelve a estar disponible.
+    function prestamoResueltoValido(antes, d) {
+      return (d.estado != 'aprobada' || (
+                get(rutaLibro(antes.libroId)).data.get('disponible', false) == true
+                && getAfter(rutaLibro(antes.libroId)).data.disponible == false
+                && d.fechaPrestamo == request.time
+                && d.fechaLimite is timestamp))
+        && (d.estado != 'completada' || (
+                d.fechaDevolucion == request.time
+                && (!exists(rutaLibro(antes.libroId))
+                    || getAfter(rutaLibro(antes.libroId)).data.disponible == true)));
     }
 
     match /solicitudes/{solicitudId} {
@@ -303,26 +291,6 @@ service cloud.firestore {
 
       // Las solicitudes son historial: no se eliminan.
       allow delete: if false;
-    }
-
-    // ---------- Colecciones de la versión anterior ----------
-    // Bloqueos {uid}_{tipo}_{libroId} reemplazados por usuarios/{uid}.solicitudesActivas.
-    // Se conservan hasta que la migración los copie; luego un administrador puede borrarlos.
-    match /solicitudesPendientes/{bloqueoId} {
-      allow read: if esAdmin();
-      allow create, update: if false;
-      allow delete: if esAdmin();
-    }
-
-    // Historial anterior: solo lectura.
-    match /movimientos/{id} {
-      allow read: if autenticado() && (resource.data.get('uid', '') == request.auth.uid || esAdmin());
-      allow write: if false;
-    }
-
-    match /donaciones/{id} {
-      allow read: if autenticado() && (resource.data.get('usuarioId', '') == request.auth.uid || esAdmin());
-      allow write: if false;
     }
   }
 }

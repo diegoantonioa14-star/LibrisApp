@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Auditoría: resumen general de la base de datos (solo administradores, solo lectura) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/libris_background"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+
+    <LinearLayout style="@style/Libris.Header">
+
+        <ImageView
+            android:id="@+id/btnVolverAuditoria"
+            style="@style/Libris.HeaderIcon"
+            android:contentDescription="Regresar"
+            android:src="@drawable/ic_arrow_back" />
+
+        <TextView
+            style="@style/Libris.HeaderTitle"
+            android:text="Auditoría" />
+    </LinearLayout>
+
+    <View style="@style/Libris.Divider" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="20dp">
+
+            <TextView
+                style="@style/Libris.Text.Caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:text="Resumen de la base de datos. Esta pantalla solo consulta: no modifica nada." />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <com.google.android.material.progressindicator.LinearProgressIndicator
+                    android:id="@+id/pbAuditoria"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:indeterminate="true"
+                    app:indicatorColor="@color/libris_primary" />
+
+                <TextView
+                    android:id="@+id/tvAuditoria"
+                    style="@style/Libris.Text.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:lineSpacingExtra="3dp"
+                    android:text="Analizando la base de datos…"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnActualizarAuditoria"
+                style="@style/Libris.Button.Outlined"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Volver a analizar" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

@@ -11,7 +11,6 @@
     <color name="libris_background">#FFFCFB</color>
     <color name="libris_surface">#FFFFFF</color>
     <color name="libris_surface_variant">#F6F0EF</color>
-    <color name="libris_band">#EBE3E2</color>
     <color name="libris_outline">#E3D7D6</color>
     <color name="libris_outline_strong">#CDBDBC</color>
 
@@ -30,6 +29,5 @@
     <color name="libris_info">#3D5A80</color>
     <color name="libris_info_container">#E3EAF4</color>
 
-    <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 </resources>

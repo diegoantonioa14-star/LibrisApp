@@ -1,10 +1,9 @@
 package com.example.librisproyecto
 
-import com.example.librisproyecto.data.EstadoSolicitud
-import com.example.librisproyecto.data.FotoDonacion
-import com.example.librisproyecto.data.MantenimientoDatos
-import com.example.librisproyecto.data.Solicitud
-import com.example.librisproyecto.data.TipoSolicitud
+import com.example.librisproyecto.modelos.EstadoSolicitud
+import com.example.librisproyecto.modelos.FotoDonacion
+import com.example.librisproyecto.modelos.Solicitud
+import com.example.librisproyecto.modelos.TipoSolicitud
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -25,14 +24,6 @@ class ModelosTest {
         assertNull(Solicitud.claveActiva(TipoSolicitud.DONACION, "abc"))
         assertNull(Solicitud.claveActiva(TipoSolicitud.PRESTAMO, null))
         assertNull(Solicitud.claveActiva(TipoSolicitud.PRESTAMO, " "))
-    }
-
-    @Test
-    fun disponibilidadDelFormatoAnterior() {
-        assertFalse(MantenimientoDatos.disponibleSegunTexto("Prestado"))
-        assertFalse(MantenimientoDatos.disponibleSegunTexto(" prestado "))
-        assertTrue(MantenimientoDatos.disponibleSegunTexto("Disponible"))
-        assertTrue(MantenimientoDatos.disponibleSegunTexto(null))
     }
 
     @Test
